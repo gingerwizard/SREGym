@@ -1125,7 +1125,7 @@ kubectl + ClickStack 95 to 97%; kubectl + SQL 97%; ClickStack only 81, 91, 93,
   c8. The three SQL-arm cells of the edge-proxy problem in phase 1 stay
   missing after six deploy tries per cell on four clusters. The static report
   with every tool trace is 176 MB; the hourly page is now built without
-  traces (`--no-traces`, about 30 MB) and the web app carries the traces. Final
+  traces (`--no-traces`, about 55 MB) and the web app carries the traces. Final
   copies: `results/archive/report-final-2026-12-01.html` and
   `...-with-traces.html`.
 - 21 November, 16:30 UTC. The report gained the Tool use, Gaps vs stock and
