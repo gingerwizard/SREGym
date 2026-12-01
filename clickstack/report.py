@@ -877,9 +877,11 @@ def main() -> int:
     runs += in_progress_runs(root, runs, args.campaign)
     attempts = load_attempts(root, runs)
     if args.no_traces:
-        for a in attempts:
+        for a in attempts:   # the compact page keeps the first part of the long texts only
             a["steps"] = []
             a["traces_omitted"] = True
+            a["judge_reasoning"] = (a.get("judge_reasoning") or "")[:1200]
+            a["submission"] = (a.get("submission") or "")[:1200]
     note_files = [Path(n) for n in args.notes]
     for camp in sorted({r.get("campaign") for r in runs if r.get("campaign")}):
         auto = REPO / "clickstack" / "notes" / f"{camp}.md"
