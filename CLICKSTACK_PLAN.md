@@ -34,6 +34,12 @@ Changes from v2: we run the ClickStack collector distribution in the cluster as 
 2. Shakedown with a real agent: needs an Anthropic credential (and the judge model's key) exported on the runner.
 2. SREGym-Lite across arms A, B, C0 to C3.
 
+## Status, 2026-12-01: both phases complete
+
+- Phase 1 (36 pairs on Lite) and phase 2 (54 pairs × 54 problems, 8,748 attempts) are complete; 12,247 attempts in total across campaigns, loaded in ClickHouse `sregym_results`. Only holes: three SQL-arm cells of `edge_request_filter_cpu_saturation` (injection check failed 6× per cell). Final tables in documentation.md section 9 and `clickstack/notes/phase2.md`.
+- Static report: hourly page built with `--no-traces` (25 MB); full page with traces archived once (176 MB). Web app has the traces on demand.
+- Fleet idle since 30 Nov 20:33 UTC: 8 clusters (24 n2-standard-8 + 8 runners) still running; stopping or deleting them is the user's call.
+
 ## Status, 2026-11-22 (evening): repo on the fork, web app on Vercel
 
 - **Repo.** `origin` = github.com/gingerwizard/SREGym (branch `clickstack`, default), `upstream` = SREGym/SREGym; four logical commits on top of b501c3fc; upstream main ~20 commits ahead (rebase before PRs). Further changes by PR: #1 = the web app.

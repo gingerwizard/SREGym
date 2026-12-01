@@ -996,6 +996,37 @@ without kubectl) for claude-opus-5-5, claude-fable-5-2 and gpt-6.1-sol on the
 on the 54 further problems of the 71-problem set. Results are in the live
 report; tables are added here when a phase completes.
 
+### Phase 2 results: every arm on the 54 problems outside Lite
+
+Complete on 30 November: 54 pairs, 8,748 attempts, all scored. Diagnosis
+pass@1 per model (162 attempts per cell) and, in brackets, mean tokens in
+thousands:
+
+| arm | fable-5-2 | opus-5-5 | gpt-6.1-sol |
+|---|---|---|---|
+| stock | 97% (298k) | 97% (387k) | 96% (390k) |
+| stock telemetry MCP, no kubectl | 81% (1,151k) | 59% (1,048k) | 69% (531k) |
+| kubectl + ClickStack t2 / t3 / t4 | 95 / 98 / 96% | 95 / 97 / 97% | 95 / 96 / 94% |
+| ClickStack only t0 / t1 / t2 | 92 / 99 / 98% | 83 / 91 / 93% | 83 / 92 / 94% |
+| ClickStack only t3 / t4 | 98 / 98% (700k / 891k) | 96 / 98% (648k / 611k) | 94 / 95% (792k / 837k) |
+| kubectl + SQL t2 / t3 / t4 | 96 / 98 / 96% | 96 / 97 / 96% | 96 / 96 / 96% |
+| SQL only t0 / t1 / t2 | 91 / 98 / 97% | 85 / 92 / 93% | 86 / 90 / 96% |
+| SQL only t3 / t4 | 98 / 97% (474k / 625k) | 93 / 94% (572k / 520k) | 94 / 95% (380k / 518k) |
+
+pass@k over the 162 model × problem cells: 98% for stock, for every
+kubectl arm, and for the telemetry-only arms from tier 2 up (ClickStack) and
+tier 2 up (SQL); 93% at tier 0; 78% for the stock telemetry arm. Mitigation,
+kubectl arms only: 70 to 79% of attempts fixed, against 88 to 100% on Lite.
+Mean Claude cost per attempt: stock $0.21 to $0.38, ClickStack-only tier 3
+$0.46 to $1.18, SQL-only tier 3 $0.38 to $0.89, kubectl + ClickStack tier 3
+$0.25 to $1.07. The readings are in `clickstack/notes/phase2.md` and in the
+report's Method tab.
+
+Across all 71 problems and the three models, pass@1 by arm: stock 97%;
+kubectl + ClickStack 95 to 97%; kubectl + SQL 97%; ClickStack only 81, 91, 93,
+95, 95% by tier; SQL only 81, 89, 94, 93, 95%; stock telemetry without kubectl
+68%.
+
 ### Progress notes
 
 - 13 November, 00:26 UTC. First pair, Opus 5.5 with stock tools: 50 of 51
@@ -1088,6 +1119,15 @@ report; tables are added here when a phase completes.
   arm set, kubectl arms by default), and the page rendered every tab and
   every attempt detail eagerly (now lazy; a filter change recomputes in tens
   of milliseconds).
+- 30 November, 20:33 UTC. Phase 2 complete: 162 chunk-pairs, 8,748 attempts,
+  no gaps. The last pair (kubectl + SQL tier 2, opus, chunk c) had aborted
+  twice on c3 in SREGym's cleanup step at the same problem and ran through on
+  c8. The three SQL-arm cells of the edge-proxy problem in phase 1 stay
+  missing after six deploy tries per cell on four clusters. The static report
+  with every tool trace is 176 MB; the hourly page is now built without
+  traces (`--no-traces`, 25 MB) and the web app carries the traces. Final
+  copies: `results/archive/report-final-2026-12-01.html` and
+  `...-with-traces.html`.
 - 21 November, 16:30 UTC. The report gained the Tool use, Gaps vs stock and
   Method tabs, the problem-set filter and per-campaign notes; the Lite
   archive was regenerated from the same data with the new tabs. ClickStack

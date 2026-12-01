@@ -858,6 +858,7 @@ def main() -> int:
     ap.add_argument("--notes", action="append", default=[], help="Markdown file(s) rendered in the Method & notes tab; clickstack/notes/<campaign>.md is added for every campaign present")
     ap.add_argument("--out", default=str(REPO / "results" / "report.html"))
     ap.add_argument("--write-constants", action="store_true", help="also refresh clickstack/webapp/lib/report-constants.json")
+    ap.add_argument("--no-traces", action="store_true", help="omit per-attempt tool traces from the page (keeps the file small; the web app has them)")
     ap.add_argument("--title", default="SREGym × ClickStack: diagnosis success by model, arm and skill tier")
     args = ap.parse_args()
     if args.write_constants:
@@ -875,6 +876,10 @@ def main() -> int:
     runs = [r for r in runs if r.get("exit_code") in (0, 2, None) and r.get("results_dir")]
     runs += in_progress_runs(root, runs, args.campaign)
     attempts = load_attempts(root, runs)
+    if args.no_traces:
+        for a in attempts:
+            a["steps"] = []
+            a["traces_omitted"] = True
     note_files = [Path(n) for n in args.notes]
     for camp in sorted({r.get("campaign") for r in runs if r.get("campaign")}):
         auto = REPO / "clickstack" / "notes" / f"{camp}.md"
