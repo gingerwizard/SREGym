@@ -452,6 +452,102 @@ agents:
     cluster_access: false
     install_script: install-codex.sh
     agent_version: "0.166.0"
+  # SQL skill ablation (clickstack/notes/sql-ablation.md). The SQL-only arm at tiers 0 and 3 with the skill's
+  # example queries removed (CHSQL_SKILL_VARIANT=desc, "SQL, description only"), or with no skill at all and
+  # one-line comments on the tables and columns instead (CHSQL_SKILL_VARIANT=none plus CHSQL_SCHEMA_COMMENTS=true,
+  # "SQL, schema comments only"; campaign.py applies the comments for the pair and clears them afterwards).
+  - name: claudecode_chsql_only_t0_desc
+    kickoff_command: python -m clients.claudecode_chsql.driver
+    kickoff_workdir: .
+    kickoff_env:
+      CHSQL_MCP_URL: "http://host.docker.internal:9400/mcp"
+      CLICKSTACK_TIER: "0"
+      CLICKSTACK_EXPECT_KUBECTL: "false"
+      CHSQL_SKILL_VARIANT: "desc"
+    cluster_access: false
+    install_script: install-claudecode.sh
+    agent_version: "2.1.318"
+  - name: claudecode_chsql_only_t3_desc
+    kickoff_command: python -m clients.claudecode_chsql.driver
+    kickoff_workdir: .
+    kickoff_env:
+      CHSQL_MCP_URL: "http://host.docker.internal:9400/mcp"
+      CLICKSTACK_TIER: "3"
+      CLICKSTACK_EXPECT_KUBECTL: "false"
+      CHSQL_SKILL_VARIANT: "desc"
+    cluster_access: false
+    install_script: install-claudecode.sh
+    agent_version: "2.1.318"
+  - name: claudecode_chsql_only_t0_bare
+    kickoff_command: python -m clients.claudecode_chsql.driver
+    kickoff_workdir: .
+    kickoff_env:
+      CHSQL_MCP_URL: "http://host.docker.internal:9400/mcp"
+      CLICKSTACK_TIER: "0"
+      CLICKSTACK_EXPECT_KUBECTL: "false"
+      CHSQL_SKILL_VARIANT: "none"
+      CHSQL_SCHEMA_COMMENTS: "true"
+    cluster_access: false
+    install_script: install-claudecode.sh
+    agent_version: "2.1.318"
+  - name: claudecode_chsql_only_t3_bare
+    kickoff_command: python -m clients.claudecode_chsql.driver
+    kickoff_workdir: .
+    kickoff_env:
+      CHSQL_MCP_URL: "http://host.docker.internal:9400/mcp"
+      CLICKSTACK_TIER: "3"
+      CLICKSTACK_EXPECT_KUBECTL: "false"
+      CHSQL_SKILL_VARIANT: "none"
+      CHSQL_SCHEMA_COMMENTS: "true"
+    cluster_access: false
+    install_script: install-claudecode.sh
+    agent_version: "2.1.318"
+  - name: codex_chsql_only_t0_desc
+    kickoff_command: python -m clients.codex_chsql.driver
+    kickoff_workdir: .
+    kickoff_env:
+      CHSQL_MCP_URL: "http://host.docker.internal:9400/mcp"
+      CLICKSTACK_TIER: "0"
+      CLICKSTACK_EXPECT_KUBECTL: "false"
+      CHSQL_SKILL_VARIANT: "desc"
+    cluster_access: false
+    install_script: install-codex.sh
+    agent_version: "0.166.0"
+  - name: codex_chsql_only_t3_desc
+    kickoff_command: python -m clients.codex_chsql.driver
+    kickoff_workdir: .
+    kickoff_env:
+      CHSQL_MCP_URL: "http://host.docker.internal:9400/mcp"
+      CLICKSTACK_TIER: "3"
+      CLICKSTACK_EXPECT_KUBECTL: "false"
+      CHSQL_SKILL_VARIANT: "desc"
+    cluster_access: false
+    install_script: install-codex.sh
+    agent_version: "0.166.0"
+  - name: codex_chsql_only_t0_bare
+    kickoff_command: python -m clients.codex_chsql.driver
+    kickoff_workdir: .
+    kickoff_env:
+      CHSQL_MCP_URL: "http://host.docker.internal:9400/mcp"
+      CLICKSTACK_TIER: "0"
+      CLICKSTACK_EXPECT_KUBECTL: "false"
+      CHSQL_SKILL_VARIANT: "none"
+      CHSQL_SCHEMA_COMMENTS: "true"
+    cluster_access: false
+    install_script: install-codex.sh
+    agent_version: "0.166.0"
+  - name: codex_chsql_only_t3_bare
+    kickoff_command: python -m clients.codex_chsql.driver
+    kickoff_workdir: .
+    kickoff_env:
+      CHSQL_MCP_URL: "http://host.docker.internal:9400/mcp"
+      CLICKSTACK_TIER: "3"
+      CLICKSTACK_EXPECT_KUBECTL: "false"
+      CHSQL_SKILL_VARIANT: "none"
+      CHSQL_SCHEMA_COMMENTS: "true"
+    cluster_access: false
+    install_script: install-codex.sh
+    agent_version: "0.166.0"
   - name: codex_obs
     kickoff_command: python -m clients.codex_obs.driver
     kickoff_workdir: .

@@ -17,7 +17,11 @@
   "chsql_only_t1",
   "chsql_only_t2",
   "chsql_only_t3",
-  "chsql_only_t4"
+  "chsql_only_t4",
+  "chsql_desc_t0",
+  "chsql_desc_t3",
+  "chsql_bare_t0",
+  "chsql_bare_t3"
  ],
  "famLabel": {
   "stock": "stock tools (kubectl; Prometheus, Loki, Jaeger in the cluster)",
@@ -30,14 +34,18 @@
   "only_t2": "ClickStack only, tier 2",
   "only_t3": "ClickStack only, tier 3",
   "only_t4": "ClickStack only, tier 4",
-  "kubectl_chsql": "kubectl + ClickHouse SQL (tier 2)",
-  "kubectl_chsql_t3": "kubectl + ClickHouse SQL (tier 3)",
-  "kubectl_chsql_t4": "kubectl + ClickHouse SQL (tier 4)",
-  "chsql_only_t0": "ClickHouse SQL only, tier 0",
-  "chsql_only_t1": "ClickHouse SQL only, tier 1",
-  "chsql_only_t2": "ClickHouse SQL only, tier 2",
-  "chsql_only_t3": "ClickHouse SQL only, tier 3",
-  "chsql_only_t4": "ClickHouse SQL only, tier 4"
+  "kubectl_chsql": "kubectl + SQL with skill (tier 2)",
+  "kubectl_chsql_t3": "kubectl + SQL with skill (tier 3)",
+  "kubectl_chsql_t4": "kubectl + SQL with skill (tier 4)",
+  "chsql_only_t0": "SQL with skill only, tier 0",
+  "chsql_only_t1": "SQL with skill only, tier 1",
+  "chsql_only_t2": "SQL with skill only, tier 2",
+  "chsql_only_t3": "SQL with skill only, tier 3",
+  "chsql_only_t4": "SQL with skill only, tier 4",
+  "chsql_desc_t0": "SQL, description only, tier 0",
+  "chsql_desc_t3": "SQL, description only, tier 3",
+  "chsql_bare_t0": "SQL, schema comments only, tier 0",
+  "chsql_bare_t3": "SQL, schema comments only, tier 3"
  },
  "series": [
   "#2a78d6",

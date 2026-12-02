@@ -56,6 +56,8 @@ def arm_profile(reg: dict[str, dict], arm: str) -> dict:
         "tier": int(env.get("CLICKSTACK_TIER", -1)) if "CLICKSTACK_TIER" in env else None,
         "kubectl": bool(cluster),
         "stages": ["diagnosis"] if not cluster else ["diagnosis", "mitigation"],
+        # the no-skill SQL arm: one-line comments on the tables are its only description of the data
+        "schema_comments": str(env.get("CHSQL_SCHEMA_COMMENTS", "")).lower() == "true",
     }
 
 
@@ -65,6 +67,17 @@ def set_gateway_tier(tier: int) -> None:
                    stdout=subprocess.DEVNULL)
     subprocess.run(["kubectl", "-n", "otel", "rollout", "status", "deployment/otel-gateway", "--timeout=180s"], check=True,
                    stdout=subprocess.DEVNULL)
+
+
+def set_schema_comments(tier: int | None) -> None:
+    """Apply the tier's table and column comments on this cluster's database (None clears them).
+
+    Only pairs whose agent sets CHSQL_SCHEMA_COMMENTS=true call this; every other arm runs against uncommented tables
+    exactly as before.
+    """
+    script = str(REPO / "clickstack" / "schema_comments.py")
+    args = ["--clear"] if tier is None else ["--tier", str(tier)]
+    subprocess.run([sys.executable, script, *args], check=True)
 
 
 def mcp_probe_url(url: str) -> dict:
@@ -182,10 +195,14 @@ def main() -> int:
                 run_cmd[i + 1] = problem
             label = f"{arm}__{model}" + (f"__{problem}" if problem and len(problem_list) > 1 else "")
             print(f"\n=== {label}\n    {' '.join(run_cmd)}")
+            gateway_tier = 3 if (args.no_tier_gate or profile["tier"] is None) else profile["tier"]
+            if profile["schema_comments"]:
+                print(f"    schema comments for tier {gateway_tier} applied for this pair, cleared after it")
             if args.dry_run:
                 continue
-            gateway_tier = 3 if (args.no_tier_gate or profile["tier"] is None) else profile["tier"]
             set_gateway_tier(gateway_tier)
+            if profile["schema_comments"]:
+                set_schema_comments(gateway_tier)
             before = existing_result_dirs()
             mcp = mcp_probe()
             mcp_sql = mcp_probe_url(CHSQL_ENDPOINT.replace("host.docker.internal", "172.17.0.1") + "/mcp")
@@ -195,11 +212,17 @@ def main() -> int:
             with open(log_path, "w") as log:
                 proc = subprocess.run(run_cmd, cwd=REPO, stdout=log, stderr=subprocess.STDOUT)
             finished = dt.datetime.now(dt.timezone.utc)
+            if profile["schema_comments"]:
+                try:
+                    set_schema_comments(None)
+                except subprocess.CalledProcessError as exc:  # the next pair must still run; the comments are harmless to other arms' data
+                    print(f"    warning: could not clear the schema comments: {exc}")
             new_dirs = sorted(existing_result_dirs() - before, key=lambda p: p.stat().st_mtime)
             results_dir = next((d for d in reversed(new_dirs) if (d / arm).is_dir()), new_dirs[-1] if new_dirs else None)
             record = {
                 "campaign": args.name, "agent": arm, "model": model, "tier": profile["tier"], "kubectl": profile["kubectl"],
                 "stages": profile["stages"], "gateway_tier": gateway_tier, "problems": [problem] if problem else problems, "suite": args.suite,
+                "schema_comments": gateway_tier if profile["schema_comments"] else None,
                 "n_attempts": args.n_attempts, "judge_model": args.judge_model, "reasoning_effort": args.reasoning_effort,
                 "started_at": started.isoformat(), "finished_at": finished.isoformat(),
                 "duration_s": int((finished - started).total_seconds()), "exit_code": proc.returncode,

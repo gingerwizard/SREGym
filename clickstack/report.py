@@ -29,7 +29,10 @@ SERIES_LIGHT = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300"
 SERIES_DARK = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"]
 FAMILY_ORDER = ["stock", "obs_only",
                 "kubectl_clickstack", "kubectl_clickstack_t3", "kubectl_clickstack_t4", "only_t0", "only_t1", "only_t2", "only_t3", "only_t4",
-                "kubectl_chsql", "kubectl_chsql_t3", "kubectl_chsql_t4", "chsql_only_t0", "chsql_only_t1", "chsql_only_t2", "chsql_only_t3", "chsql_only_t4"]
+                "kubectl_chsql", "kubectl_chsql_t3", "kubectl_chsql_t4", "chsql_only_t0", "chsql_only_t1", "chsql_only_t2", "chsql_only_t3", "chsql_only_t4",
+                "chsql_desc_t0", "chsql_desc_t3", "chsql_bare_t0", "chsql_bare_t3"]
+# The SQL arms read a skill (data description plus example queries), hence "SQL with skill"; the two ablation
+# families drop the examples ("description only") or the whole skill ("schema comments only").
 FAMILY_LABEL = {
     "stock": "stock tools (kubectl; Prometheus, Loki, Jaeger in the cluster)",
     "obs_only": "stock telemetry MCP only (Prometheus, Loki, Jaeger tools; no kubectl)",
@@ -41,14 +44,18 @@ FAMILY_LABEL = {
     "only_t2": "ClickStack only, tier 2",
     "only_t3": "ClickStack only, tier 3",
     "only_t4": "ClickStack only, tier 4",
-    "kubectl_chsql": "kubectl + ClickHouse SQL (tier 2)",
-    "kubectl_chsql_t3": "kubectl + ClickHouse SQL (tier 3)",
-    "kubectl_chsql_t4": "kubectl + ClickHouse SQL (tier 4)",
-    "chsql_only_t0": "ClickHouse SQL only, tier 0",
-    "chsql_only_t1": "ClickHouse SQL only, tier 1",
-    "chsql_only_t2": "ClickHouse SQL only, tier 2",
-    "chsql_only_t3": "ClickHouse SQL only, tier 3",
-    "chsql_only_t4": "ClickHouse SQL only, tier 4",
+    "kubectl_chsql": "kubectl + SQL with skill (tier 2)",
+    "kubectl_chsql_t3": "kubectl + SQL with skill (tier 3)",
+    "kubectl_chsql_t4": "kubectl + SQL with skill (tier 4)",
+    "chsql_only_t0": "SQL with skill only, tier 0",
+    "chsql_only_t1": "SQL with skill only, tier 1",
+    "chsql_only_t2": "SQL with skill only, tier 2",
+    "chsql_only_t3": "SQL with skill only, tier 3",
+    "chsql_only_t4": "SQL with skill only, tier 4",
+    "chsql_desc_t0": "SQL, description only, tier 0",
+    "chsql_desc_t3": "SQL, description only, tier 3",
+    "chsql_bare_t0": "SQL, schema comments only, tier 0",
+    "chsql_bare_t3": "SQL, schema comments only, tier 3",
 }
 MCP_PREFIXES = ("mcp__clickstack__", "mcp__clickhouse__", "mcp__prometheus__", "mcp__loki__", "mcp__jaeger__")
 
@@ -444,6 +451,9 @@ def harness_of(agent: str) -> str:
 def family_of(agent: str, tier) -> str:
     if "_clickstack_only_t" in agent:
         return f"only_t{agent.rsplit('_t', 1)[1]}"
+    m = re.search(r"_chsql_only_t(\d)_(desc|bare)$", agent)
+    if m:  # the SQL skill ablation arms: their own families, never folded into chsql_only_*
+        return f"chsql_{m.group(2)}_t{m.group(1)}"
     if "_chsql_only_t" in agent:
         return f"chsql_only_t{agent.rsplit('_t', 1)[1]}"
     if agent.endswith("_clickstack"):
@@ -683,6 +693,12 @@ def attempt_artifacts(run_dir: Path) -> dict:
     elif (run_dir / "codex.txt").exists():
         out["trace"] = parse_codex(run_dir)
         out["skill_read"] = (run_dir / "AGENTS.md").exists() or (run_dir / "clickstack-run.json").exists() or (run_dir / "chsql-run.json").exists()
+        if (run_dir / "chsql-run.json").exists():
+            try:  # the no-skill SQL arm writes AGENTS.md with the routing note alone; it read no skill
+                if json.loads((run_dir / "chsql-run.json").read_text()).get("skill_variant") == "none":
+                    out["skill_read"] = False
+            except Exception:  # noqa: BLE001
+                pass
     for path in sorted(run_dir.glob("*results*.json")):
         try:
             data = json.loads(path.read_text())
