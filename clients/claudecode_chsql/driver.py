@@ -15,6 +15,7 @@ from clients.claudecode_chsql.claudecode_agent import (
     WRITE_TOOL_MARKERS,
     ClickHouseSqlClaudeCodeAgent,
     chsql_mcp_url,
+    chsql_skill_variant,
     chsql_tier,
     has_cluster_access,
 )
@@ -30,6 +31,11 @@ NO_KUBECTL_LINE = (
 CLICKSTACK_LINE = (
     "- The ClickHouse MCP tool (mcp__clickhouse__run_query) queries this cluster's logs, metrics, traces and Kubernetes "
     "state, stored in ClickHouse. Read the clickhouse-sql skill before your first query."
+)
+# The no-skill variant: the tool, and where the only description of the data lives. Nothing about the data itself.
+BARE_LINE = (
+    "- The ClickHouse MCP tool (mcp__clickhouse__run_query) queries this cluster's telemetry, stored in ClickHouse. "
+    "The tables carry comments describing their contents; read them with mcp__clickhouse__list_tables or DESCRIBE."
 )
 DIAGNOSIS_ONLY_NOTE = (
     "- This run has a single task: DIAGNOSIS. After you submit the diagnosis you are done; do not attempt a mitigation."
@@ -58,7 +64,7 @@ def build_instruction(app_info: dict) -> str:
     instruction = instruction.replace(KUBECTL_TOOL_LINE, tool_line)
     lines = instruction.split("\n")
     index = next(i for i, line in enumerate(lines) if line.startswith(tool_line))
-    lines.insert(index + 1, CLICKSTACK_LINE)
+    lines.insert(index + 1, BARE_LINE if chsql_skill_variant() == "none" else CLICKSTACK_LINE)
     if app_info.get("stages") == ["diagnosis"]:
         lines.append(DIAGNOSIS_ONLY_NOTE)
     return "\n".join(lines)
@@ -69,6 +75,7 @@ base.build_instruction = build_instruction
 
 def _check_clickhouse_mcp() -> None:
     url = chsql_mcp_url()
+    variant = chsql_skill_variant()
     tier = chsql_tier()
     try:
         result = handshake(url, timeout=30)
@@ -88,7 +95,7 @@ def _check_clickhouse_mcp() -> None:
     info = result["server"]
     print(
         f"ClickHouse MCP preflight OK: {info.get('name')} {info.get('version')} at {url}, "
-        f"{len(result['tools'])} tools, skill tier {tier}, kubectl={'yes' if has_cluster_access() else 'no'}"
+        f"{len(result['tools'])} tools, skill tier {tier} ({variant}), kubectl={'yes' if has_cluster_access() else 'no'}"
     )
 
 

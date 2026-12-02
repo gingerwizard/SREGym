@@ -1,0 +1,9 @@
+# Phase 3: the SQL skill ablation (clickstack/notes/sql-ablation.md), telemetry-only, tiers 0 and 3
+claudecode_chsql_only_t3_desc
+claudecode_chsql_only_t3_bare
+claudecode_chsql_only_t0_desc
+claudecode_chsql_only_t0_bare
+codex_chsql_only_t3_desc
+codex_chsql_only_t3_bare
+codex_chsql_only_t0_desc
+codex_chsql_only_t0_bare

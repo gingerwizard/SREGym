@@ -6,9 +6,15 @@ rewritten for SQL, but the only interface to the telemetry is the open-source Cl
 database user. No ClickStack builder tools. Comparing these arms with the ClickStack arms measures what
 ClickStack's purpose-built tools add over SQL on the same data.
 
-CLICKSTACK_TIER selects the skill (0-3) and is also what the campaign runner uses to set the collector
+CLICKSTACK_TIER selects the skill (0-4) and is also what the campaign runner uses to set the collector
 tier, so the data in the database matches the skill. CHSQL_MCP_URL is the endpoint,
 CLICKSTACK_EXPECT_KUBECTL whether the registration is meant to provide kubectl.
+
+CHSQL_SKILL_VARIANT selects how much the agent is told about the data (the skill ablation):
+  full  (default)  the clickhouse-sql skill: data description plus example queries ("SQL with skill");
+  desc             the same skill with every example query removed ("SQL, description only");
+  none             no skill at all; the tables carry schema comments instead ("SQL, schema comments only").
+The desc and none variants exist for the telemetry-only arms (no kubectl).
 """
 
 import json
@@ -33,6 +39,9 @@ SKILLS_DIR = HERE / "skills"
 SKILL_NAME = "clickhouse-sql"
 ROUTING_KUBECTL = HERE / "routing_kubectl.md"
 ROUTING_NO_KUBECTL = HERE / "routing_no_kubectl.md"
+ROUTING_NO_KUBECTL_DESC = HERE / "routing_no_kubectl_desc.md"
+ROUTING_NO_KUBECTL_BARE = HERE / "routing_no_kubectl_bare.md"
+SKILL_VARIANTS = ("full", "desc", "none")
 AGENT_KUBECONFIG = Path("/root/.kube/config")
 
 # The ClickHouse MCP server (mcp-clickhouse 0.7.0) exposes three tools; writes are disabled server-side
@@ -51,14 +60,37 @@ def chsql_mcp_url() -> str:
     return os.environ.get("CHSQL_MCP_URL", "http://host.docker.internal:9400/mcp")
 
 
+def chsql_skill_variant() -> str:
+    variant = os.environ.get("CHSQL_SKILL_VARIANT", "full")
+    if variant not in SKILL_VARIANTS:
+        raise RuntimeError(f"CHSQL_SKILL_VARIANT must be one of {SKILL_VARIANTS}, got {variant!r}")
+    return variant
+
+
+def skill_source(tier: int, variant: str) -> Path | None:
+    """The skill directory to install, or None when the variant installs no skill."""
+    if variant == "none":
+        return None
+    return SKILLS_DIR / (f"tier{tier}" if variant == "full" else f"tier{tier}-{variant}") / SKILL_NAME
+
+
+def routing_path(kubectl: bool, variant: str) -> Path:
+    if variant == "full":
+        return ROUTING_KUBECTL if kubectl else ROUTING_NO_KUBECTL
+    if kubectl:
+        raise RuntimeError(f"skill variant {variant!r} is defined for the telemetry-only arms (no kubectl)")
+    return ROUTING_NO_KUBECTL_DESC if variant == "desc" else ROUTING_NO_KUBECTL_BARE
+
+
 def chsql_tier() -> int:
     raw = os.environ.get("CLICKSTACK_TIER", "2")
     try:
         tier = int(raw)
     except ValueError as exc:
         raise RuntimeError(f"CLICKSTACK_TIER must be an integer, got {raw!r}") from exc
-    if not (SKILLS_DIR / f"tier{tier}" / SKILL_NAME / "SKILL.md").is_file():
-        raise RuntimeError(f"no skill for CLICKSTACK_TIER={tier} under {SKILLS_DIR}")
+    source = skill_source(tier, chsql_skill_variant())
+    if source is not None and not (source / "SKILL.md").is_file():
+        raise RuntimeError(f"no skill for CLICKSTACK_TIER={tier} under {source.parent}")
     return tier
 
 
@@ -72,9 +104,15 @@ class ClickHouseSqlClaudeCodeAgent(ClaudeCodeAgent):
         path.write_text(json.dumps({"mcpServers": {MCP_SERVER_KEY: {"type": "http", "url": chsql_mcp_url()}}}, indent=2))
         return path
 
-    def _install_skill(self, tier: int) -> list[Path]:
-        """Copy the tier's skill where Claude Code discovers skills: the config dir and the project dir."""
-        source = SKILLS_DIR / f"tier{tier}" / SKILL_NAME
+    def _install_skill(self, tier: int, variant: str = "full") -> list[Path]:
+        """Copy the tier's skill where Claude Code discovers skills: the config dir and the project dir.
+
+        The no-skill variant installs nothing and returns an empty list.
+        """
+        source = skill_source(tier, variant)
+        if source is None:
+            logger.info("skill variant 'none': no skill installed")
+            return []
         installed = []
         for root in (self.sessions_dir / "skills", Path.cwd() / ".claude" / "skills"):
             dest = root / SKILL_NAME
@@ -87,7 +125,7 @@ class ClickHouseSqlClaudeCodeAgent(ClaudeCodeAgent):
                 logger.warning(f"could not install skill at {dest}: {exc}")
         if not installed:
             raise RuntimeError(f"could not install the {SKILL_NAME} skill anywhere")
-        logger.info(f"installed {SKILL_NAME} tier {tier} at {[str(p) for p in installed]}")
+        logger.info(f"installed {SKILL_NAME} tier {tier} ({variant}) at {[str(p) for p in installed]}")
         return installed
 
     def run(self, instruction: str) -> int:
@@ -126,16 +164,18 @@ class ClickHouseSqlClaudeCodeAgent(ClaudeCodeAgent):
         if "MAX_THINKING_TOKENS" in os.environ:
             env["MAX_THINKING_TOKENS"] = os.environ["MAX_THINKING_TOKENS"]
 
-        # CHSQL: MCP config, the tier skill, and the routing note for this variant.
+        # CHSQL: MCP config, the tier skill (or none), and the routing note for this variant.
         mcp_config = self._write_mcp_config()
+        variant = chsql_skill_variant()
         tier = chsql_tier()
-        self._install_skill(tier)
+        self._install_skill(tier, variant)
         kubectl = check_cluster_access_expectation()
         if not kubectl:
             remove_kubectl_from_container()
-        routing = (ROUTING_KUBECTL if kubectl else ROUTING_NO_KUBECTL).read_text()
+        routing = routing_path(kubectl, variant).read_text()
         (self.logs_dir / "chsql-run.json").write_text(
-            json.dumps({"tier": tier, "kubectl": kubectl, "mcp_url": chsql_mcp_url(), "skill": SKILL_NAME, "backend": "clickhouse-sql"}, indent=2)
+            json.dumps({"tier": tier, "kubectl": kubectl, "mcp_url": chsql_mcp_url(), "skill": SKILL_NAME if variant != "none" else None,
+                        "skill_variant": variant, "backend": "clickhouse-sql"}, indent=2)
         )
 
         command = [
