@@ -1258,6 +1258,34 @@ WHERE problem IN (SELECT problem FROM sregym_results.problem_sets WHERE set_name
 GROUP BY model, family ORDER BY model, family
 ```
 
+### Tool usage
+
+`clickstack/notes/tool-usage.md` (2 December 2026) reads the per-call table
+for phase 2 and answers three questions: which tools the agents use and how
+often, which tools are the most useful (the last data call before a correct
+diagnosis; pass against fail within the same problem, model and arm; error
+rates), and how often the ClickStack agents fall back to SQL at each tier.
+Calls are counted in the diagnosis stage only, bounded by the first call that
+carries a non-empty solution text.
+
+Headlines. Nine of ClickStack's tools see regular use (search, sql, table,
+service_health, trace_waterfall, and the discovery tools list_sources,
+describe_source, describe_metric); the rest are never or almost never
+called. From tier 1 up 97% of ClickStack-only attempts write SQL at least once,
+SQL is a quarter of their ClickStack calls, and 86 to 94% of that SQL goes to
+the Kubernetes state tables (changes, objects, events). In the ClickStack-only
+arms a change or object record is the last thing read before 41% of correct
+diagnoses; failing attempts end on metrics instead. Adding ClickStack or SQL
+beside kubectl barely reduces kubectl use (5.8 to 5.0 calls per attempt) and
+roughly doubles the calls per attempt.
+
+A data caveat: `sregym_results.tool_calls` is a ReplacingMergeTree that the
+hourly loader re-filled on every run, so the raw table holds each call about
+2.7 times (566,269 rows for 213,423 calls). The attempts views deduplicate;
+queries that read `tool_calls` directly, including the SQL tab presets, must
+add `FINAL` or count `uniqExact(run_dir, i)`. `OPTIMIZE TABLE ... FINAL` on
+ClickHouse Cloud did not collapse the duplicates.
+
 ## 10. Limits of what this shows
 
 - Seventeen problems with three attempts per cell separate the arms for a
