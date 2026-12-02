@@ -37,7 +37,9 @@ const AREAS = ['events','objects','changes','logs','metrics','traces','node-stat
 const dataTier = f => (f==='stock'||f==='obs_only')? null : (/_t(\d)$/.test(f)? Math.min(3, +f.match(/_t(\d)$/)[1]) : 2);   // tier 4 ships tier-3 data
 const OBS_MISSING = new Set(['events','objects','changes','node-state','machine-logs']);   // not in SREGym's Prometheus/Loki/Jaeger
 let REF_ITEMS = [];
-const models = [...new Set(DATA.map(a=>a.model))].sort(); const fams = FAM_ORDER.filter(f=>DATA.some(a=>a.family===f));
+const models = [...new Set(DATA.map(a=>a.model))].sort();
+const PLANNED_FAMS = new Set(cfg.plannedFamilies || FAM_ORDER);   // arms the study plans to run: listed, with a red dot, before any attempt exists
+const fams = FAM_ORDER.filter(f=>PLANNED_FAMS.has(f) || DATA.some(a=>a.family===f));
 const harnesses = [...new Set(DATA.map(a=>a.harness))].sort(); const campaigns = [...new Set(DATA.map(a=>a.campaign||''))].sort(); const problems = [...new Set(DATA.map(a=>a.problem))].sort();
 const colour = m => SERIES[models.indexOf(m) % SERIES.length];
 const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -232,8 +234,8 @@ function renderCore(items){ const all=agg(items);
   // matrix
   const MV=MODELS_IN_VIEW, FV=FAMS_IN_VIEW;
   let mx='<table class="matrix"><thead><tr><th>'+H('Model','matrix')+'</th>'+FV.map(f=>`<th>${esc(FAM_LABEL[f])}</th>`).join('')+'<th>'+H('All arms','allarms')+'</th></tr></thead><tbody>';
-  for(const m of MV){ mx+=`<tr><th><span class="swatch" style="background:${colour(m)}"></span>${esc(m)}</th>`; for(const f of [...FV,null]){ const ci=items.filter(a=>a.model===m&&(f===null||a.family===f)); const g=agg(ci); mx+=`<td class="rate" style="${cellStyle(g.passes,g.scored)}">${dot(ci, f===null? FV.length : 1)}<b>${pct(g.passes,g.scored)}</b><br><span class="small">${g.passes}/${g.scored}${(g.mitN&&showMit())?` · fix ${g.mitPass}/${g.mitN}`:''}</span></td>`; } mx+='</tr>'; }
-  mx+='<tr><th>All models</th>'; for(const f of [...FV,null]){ const ci=items.filter(a=>f===null||a.family===f); const g=agg(ci); mx+=`<td class="rate" style="${cellStyle(g.passes,g.scored)}">${dot(ci, (f===null? FV.length : 1)*MV.length)}<b>${pct(g.passes,g.scored)}</b><br><span class="small">${g.passes}/${g.scored}</span></td>`; } mx+='</tr></tbody></table>';
+  for(const m of MV){ mx+=`<tr><th><span class="swatch" style="background:${colour(m)}"></span>${esc(m)}</th>`; for(const f of [...FV,null]){ const ci=items.filter(a=>a.model===m&&(f===null||a.family===f)); const g=agg(ci); mx+=`<td class="rate" style="${cellStyle(g.passes,g.scored)}">${dot(ci, f===null? FV.length : 1)}<b>${pct(g.passes,g.scored)}</b><br><span class="small">${g.scored? g.passes+'/'+g.scored : '–'}${(g.mitN&&showMit())?` · fix ${g.mitPass}/${g.mitN}`:''}</span></td>`; } mx+='</tr>'; }
+  mx+='<tr><th>All models</th>'; for(const f of [...FV,null]){ const ci=items.filter(a=>f===null||a.family===f); const g=agg(ci); mx+=`<td class="rate" style="${cellStyle(g.passes,g.scored)}">${dot(ci, (f===null? FV.length : 1)*MV.length)}<b>${pct(g.passes,g.scored)}</b><br><span class="small">${g.scored? g.passes+'/'+g.scored : '–'}</span></td>`; } mx+='</tr></tbody></table>';
   mx+=`<p class="small muted legend-dots"><span class="dot done"></span> complete <span class="dot partial"></span> pending or running <span class="dot none"></span> not started ${H('','coverage')}</p>`;
   document.getElementById('matrix').innerHTML=mx;
 }
@@ -243,7 +245,7 @@ function renderByModel(){ const items=ITEMS;
     return `<section class="card"><h3><span class="swatch" style="background:${colour(m)}"></span>${esc(m)} <span class="small">${esc(mi[0].harness)}</span></h3><p class="muted">${g.n} attempts · pass@1 ${pct(g.passes,g.scored)} · mean TTD when correct ${fmtS(g.ttdPass)} · mean tokens ${fmt(g.tokens,0)} · mean cost ${g.cost==null?'–':'$'+g.cost.toFixed(2)}</p>${bars}${problemTable(mi, fams, 'family')}</section>`; }).join('');
 }
 function renderByArm(){ const items=ITEMS;
-  document.getElementById('p-arm').innerHTML = fams.map(f=>{ const fi=items.filter(a=>a.family===f); if(!fi.length) return ''; const g=agg(fi);
+  document.getElementById('p-arm').innerHTML = fams.map(f=>{ const fi=items.filter(a=>a.family===f); if(!fi.length) return `<section class="card"><h3>${esc(FAM_LABEL[f])}</h3><p class="muted">${dot(fi, MODELS_IN_VIEW.length)}not started: no attempts in the selected campaigns yet.</p></section>`; const g=agg(fi);
     const bars='<div class="bars">'+models.map(m=>{const gg=agg(fi.filter(a=>a.model===m)); if(!gg.n) return ''; const w=gg.scored? 100*gg.passes/gg.scored:0; return `<div><span class="swatch" style="background:${colour(m)}"></span>${esc(m)}</div><div class="bar-track"><div class="bar-fill" style="width:${w}%;background:${colour(m)}"></div></div><div>${pct(gg.passes,gg.scored)} <span class="small">(${gg.passes}/${gg.scored}, TTD ${fmtS(gg.ttdPass)})</span></div>`;}).join('')+'</div>';
     const tools={}; for(const a of fi) for(const [t,c] of Object.entries(a.tools)) tools[t]=(tools[t]||0)+c; const tl=Object.entries(tools).sort((x,y)=>y[1]-x[1]).map(([t,c])=>`${esc(t)} ${c}`).join(' · ');
     return `<section class="card"><h3>${esc(FAM_LABEL[f])}</h3><p class="muted">${g.n} attempts · pass@1 ${pct(g.passes,g.scored)} · mean TTD when correct ${fmtS(g.ttdPass)} · mean tokens ${fmt(g.tokens,0)} · ${fmt(g.mcp)} MCP and ${fmt(g.kubectl)} kubectl calls per attempt · SQL share ${g.sqlShare==null?'–':Math.round(100*g.sqlShare)+'%'} · tool errors ${g.errRate==null?'–':Math.round(100*g.errRate)+'%'}</p>${bars}${tl?`<p class="small">MCP tools used: ${tl}</p>`:''}${problemTable(fi, models, 'model')}</section>`; }).join('');
@@ -290,7 +292,7 @@ function renderToolUse(items, ref){
   for(const m of models){ const mi=items.filter(a=>a.model===m); if(!mi.length) continue;
     const stockRef = ref.filter(a=>a.model===m&&a.family==='stock');
     let t=`<table><thead><tr><th>${H('Arm','arm')}</th><th class="num">${H('attempts','attempts')}</th><th class="num">${H('pass@1','pass1')}</th><th>${H('calls per attempt by kind (share of all calls)','calls_total')}</th><th class="num">${H('tool errors','toolerr')}</th><th>${H('areas queried (share of attempts)','areas')}</th><th>${H('most used tools (per attempt)','toptools')}</th><th class="num">skill read</th></tr></thead><tbody>`;
-    const rows=[]; for(const f of fams){ const fi=mi.filter(a=>a.family===f); if(!fi.length) continue; const g=agg(fi);
+    const rows=[]; for(const f of fams){ const fi=mi.filter(a=>a.family===f); if(!fi.length){ rows.push(`<tr class="tu-row"><td>${dot(fi, 1)}${esc(FAM_LABEL[f])}</td><td class="num">0</td><td class="num">–</td><td class="small muted">not started</td><td class="num">–</td><td class="muted">–</td><td class="muted">–</td><td class="num">–</td></tr>`); continue; } const g=agg(fi);
       const n=fi.length; const sh=areaShare(fi); const tools=toolCounts(fi,'tools'); const kv=toolCounts(fi,'kverbs');
       const areaTxt = AREAS.filter(ar=>sh[ar]>0).map(ar=>`${esc(AREA_LABEL[ar]||ar)} <span class="small">${Math.round(100*sh[ar])}%</span>`).join(', ') || '<span class="muted">none</span>';
       const toolTxt = [topList(tools,5,n), topList(kv,5,n)].filter(Boolean).join('<br>') || '<span class="muted">no tool calls recorded</span>';

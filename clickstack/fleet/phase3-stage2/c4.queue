@@ -1,5 +1,5 @@
-phase3 sregym-71-rest-a 3 claude-opus-5-5 claudecode_chsql_only_t3_bare
-phase3 sregym-71-rest-b 3 gpt-6.1-sol codex_chsql_only_t3_desc
-phase3 sregym-71-rest-b 3 gpt-6.1-sol codex_chsql_only_t0_desc
-phase3 sregym-71-rest-c 3 claude-fable-5-2 claudecode_chsql_only_t3_desc
-phase3 sregym-71-rest-c 3 claude-fable-5-2 claudecode_chsql_only_t0_bare
+phase2-ablation sregym-71-rest-a 3 claude-opus-5-5 claudecode_chsql_only_t3_bare
+phase2-ablation sregym-71-rest-b 3 gpt-6.1-sol codex_chsql_only_t3_desc
+phase2-ablation sregym-71-rest-b 3 gpt-6.1-sol codex_chsql_only_t0_desc
+phase2-ablation sregym-71-rest-c 3 claude-fable-5-2 claudecode_chsql_only_t3_desc
+phase2-ablation sregym-71-rest-c 3 claude-fable-5-2 claudecode_chsql_only_t0_bare
