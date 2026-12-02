@@ -1,7 +1,9 @@
 # Tool usage in phase 2
 
 Scope: the `phase2` campaign (the 54 problems outside Lite), the three study
-models (claude-fable-5-2, claude-opus-5-5, gpt-6.1-sol), 8,703 judged attempts.
+models (claude-fable-5-2, claude-opus-5-5, gpt-6.1-sol), 8,748 judged attempts
+in 8,703 run directories (45 attempts share a directory with another and are
+counted with it).
 Calls are counted in the diagnosis stage only: every call before the first one
 that carries a non-empty solution text (the submission itself, or the file or
 heredoc that prepares it). That boundary was found in 8,568 attempts; the other
