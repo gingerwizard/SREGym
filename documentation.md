@@ -674,7 +674,13 @@ ticked, and "hide saturated problems" on with the kubectl arms as reference.
 `?sat=0` opens with the switch off.
 
 **Matrix**: model against arm. Each cell is diagnosis pass@1 with the counts
-underneath and, for kubectl arms, the mitigation count. Darker is better.
+underneath and, for kubectl arms, the mitigation count. Darker is better. A
+small dot in the corner of each cell, and before each row of the headline and
+tool-use tables, shows completeness: green when every planned attempt is
+scored (the problems of the selected set or phase, minus hidden ones, times
+three attempts), orange when some are scored or a pair is still running, red
+when nothing has started. Hovering the dot gives the counts, so a 93% over
+54 scored attempts of 162 planned reads differently from a finished cell.
 
 The page is organised in nine tabs; the URL hash selects one, so a link can
 point at a tab. A problem-set filter beside the problem list restricts every
@@ -990,6 +996,37 @@ without kubectl) for claude-opus-5-5, claude-fable-5-2 and gpt-6.1-sol on the
 on the 54 further problems of the 71-problem set. Results are in the live
 report; tables are added here when a phase completes.
 
+### Phase 2 results: every arm on the 54 problems outside Lite
+
+Complete on 30 November: 54 pairs, 8,748 attempts, all scored. Diagnosis
+pass@1 per model (162 attempts per cell) and, in brackets, mean tokens in
+thousands:
+
+| arm | fable-5-2 | opus-5-5 | gpt-6.1-sol |
+|---|---|---|---|
+| stock | 97% (298k) | 97% (387k) | 96% (390k) |
+| stock telemetry MCP, no kubectl | 81% (1,151k) | 59% (1,048k) | 69% (531k) |
+| kubectl + ClickStack t2 / t3 / t4 | 95 / 98 / 96% | 95 / 97 / 97% | 95 / 96 / 94% |
+| ClickStack only t0 / t1 / t2 | 92 / 99 / 98% | 83 / 91 / 93% | 83 / 92 / 94% |
+| ClickStack only t3 / t4 | 98 / 98% (700k / 891k) | 96 / 98% (648k / 611k) | 94 / 95% (792k / 837k) |
+| kubectl + SQL t2 / t3 / t4 | 96 / 98 / 96% | 96 / 97 / 96% | 96 / 96 / 96% |
+| SQL only t0 / t1 / t2 | 91 / 98 / 97% | 85 / 92 / 93% | 86 / 90 / 96% |
+| SQL only t3 / t4 | 98 / 97% (474k / 625k) | 93 / 94% (572k / 520k) | 94 / 95% (380k / 518k) |
+
+pass@k over the 162 model × problem cells: 98% for stock, for every
+kubectl arm, and for the telemetry-only arms from tier 2 up (ClickStack) and
+tier 2 up (SQL); 93% at tier 0; 78% for the stock telemetry arm. Mitigation,
+kubectl arms only: 70 to 79% of attempts fixed, against 88 to 100% on Lite.
+Mean Claude cost per attempt: stock $0.21 to $0.38, ClickStack-only tier 3
+$0.46 to $1.18, SQL-only tier 3 $0.38 to $0.89, kubectl + ClickStack tier 3
+$0.25 to $1.07. The readings are in `clickstack/notes/phase2.md` and in the
+report's Method tab.
+
+Across all 71 problems and the three models, pass@1 by arm: stock 97%;
+kubectl + ClickStack 95 to 97%; kubectl + SQL 97%; ClickStack only 81, 91, 93,
+95, 95% by tier; SQL only 81, 89, 94, 93, 95%; stock telemetry without kubectl
+68%.
+
 ### Progress notes
 
 - 13 November, 00:26 UTC. First pair, Opus 5.5 with stock tools: 50 of 51
@@ -1082,6 +1119,15 @@ report; tables are added here when a phase completes.
   arm set, kubectl arms by default), and the page rendered every tab and
   every attempt detail eagerly (now lazy; a filter change recomputes in tens
   of milliseconds).
+- 30 November, 20:33 UTC. Phase 2 complete: 162 chunk-pairs, 8,748 attempts,
+  no gaps. The last pair (kubectl + SQL tier 2, opus, chunk c) had aborted
+  twice on c3 in SREGym's cleanup step at the same problem and ran through on
+  c8. The three SQL-arm cells of the edge-proxy problem in phase 1 stay
+  missing after six deploy tries per cell on four clusters. The static report
+  with every tool trace is 176 MB; the hourly page is now built without
+  traces (`--no-traces`, about 55 MB) and the web app carries the traces. Final
+  copies: `results/archive/report-final-2026-12-01.html` and
+  `...-with-traces.html`.
 - 21 November, 16:30 UTC. The report gained the Tool use, Gaps vs stock and
   Method tabs, the problem-set filter and per-campaign notes; the Lite
   archive was regenerated from the same data with the new tabs. ClickStack
@@ -1142,6 +1188,38 @@ reasoning. The campaign manifests are `results/campaigns/<campaign>.jsonl`;
 retired records are kept beside them as `<campaign>.invalid-<tag>.bak`.
 
 
+### The web app
+
+`clickstack/webapp/` is a Next.js app that serves the same report from the
+ClickHouse results database, deployed on Vercel in the personal (hobby) scope
+`daleclickhousecs-projects` as project `sregym-clickstack-report`. The page's
+filters, tabs, tables and gap analysis are the shared core
+`clickstack/webapp/lib/report-core.js` (with `report.css`), which the static
+single-file page embeds too, so both have the same controls and defaults.
+
+Every ClickHouse access is server-side: the API routes read the endpoint,
+user, password, database and table names from the project's environment
+variables (`CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`,
+`CLICKHOUSE_DATABASE`, `RESULTS_ATTEMPTS_TABLE`, `RESULTS_TOOL_CALLS_TABLE`,
+`RESULTS_PROBLEM_SETS_TABLE`, `RESULTS_SCORED_VIEW`; see `.env.example`),
+stored in Vercel as secrets; the browser only ever talks to the app. Access
+is by a shared password only: `middleware.ts` sends browsers to `/login`, a
+one-field form that sets a signed cookie for 30 days (the cookie is derived
+from `APP_PASSWORD`, a project environment variable, so rotating the password
+signs everyone out); tools may send the password as HTTP Basic auth with any
+username. The URL can be given to colleagues without a Vercel account; Vercel
+Authentication is off. Routes:
+`/api/attempts` (every attempt without the long texts, about 8 MB for 3,800
+attempts), `/api/attempt?id=` (one attempt's submission, judge reasoning and
+tool calls, fetched when a row is opened), `/api/queries` (the agents' SQL for
+the attempts in view), `/api/sql` (the SQL tab: one SELECT-shaped statement,
+run with the read-only user, `readonly=1`, 2,000 rows, 60 seconds) and
+`/api/config` (arm vocabulary, problem sets, table schema).
+
+Local run: `cp .env.example .env.local`, fill it in, `npm install`,
+`npm run dev`. Deploy: `vercel --prod --scope daleclickhousecs-projects` from
+`clickstack/webapp`. Code changes go through pull requests on the fork.
+
 ### The results in ClickHouse
 
 `clickstack/load_results.py` loads the same attempts the report is built from
@@ -1179,6 +1257,50 @@ FROM sregym_results.attempts_scored
 WHERE problem IN (SELECT problem FROM sregym_results.problem_sets WHERE set_name = 'sregym-lite')
 GROUP BY model, family ORDER BY model, family
 ```
+
+### Tool usage
+
+`clickstack/notes/tool-usage.md` (2 December 2026) reads the per-call table
+for phase 2 and answers three questions: which tools the agents use and how
+often, which tools are the most useful (the last data call before a correct
+diagnosis; pass against fail within the same problem, model and arm; error
+rates), and how often the ClickStack agents fall back to SQL at each tier.
+Calls are counted in the diagnosis stage only, bounded by the first call that
+carries a non-empty solution text.
+
+Headlines. Nine of ClickStack's tools see regular use (search, sql, table,
+service_health, trace_waterfall, and the discovery tools list_sources,
+describe_source, describe_metric); the rest are never or almost never
+called. From tier 1 up 97% of ClickStack-only attempts write SQL at least once,
+SQL is a quarter of their ClickStack calls, and 86 to 94% of that SQL goes to
+the Kubernetes state tables (changes, objects, events). In the ClickStack-only
+arms a change or object record is the last thing read before 41% of correct
+diagnoses; failing attempts end on metrics instead. Adding ClickStack or SQL
+beside kubectl barely reduces kubectl use (5.8 to 5.0 calls per attempt) and
+roughly doubles the calls per attempt.
+
+A data caveat: `sregym_results.tool_calls` is a ReplacingMergeTree that the
+hourly loader re-filled on every run, so the raw table holds each call about
+2.7 times (566,269 rows for 213,423 calls). The attempts views deduplicate;
+queries that read `tool_calls` directly, including the SQL tab presets, must
+add `FINAL` or count `uniqExact(run_dir, i)`. `OPTIMIZE TABLE ... FINAL` on
+ClickHouse Cloud did not collapse the duplicates.
+
+### Proposed follow-up: the SQL skill ablation
+
+The SQL arms read a skill whose example queries stand in for about six of
+ClickStack's tools, so the tools-against-SQL comparison is really tools plus a
+guide against recipes plus the same data description. `clickstack/notes/sql-ablation.md`
+(2 December 2026) proposes two further SQL-only arms at tiers 0 and 3, for both
+harnesses and the three study models: "SQL, description only", the skill with
+every example query removed (`tier{N}-desc/` skills generated by the same
+builder), and "SQL, schema comments only", no skill at all with one-line
+comments on the tables and columns instead (`clickstack/schema_comments.py`,
+applied per pair by `campaign.py`). The study's SQL arms are labelled "SQL with
+skill" from here on. The arms are registered, the queue files for a Lite stage
+and a 54-problem stage are under `clickstack/fleet/phase3*/`, and nothing has
+been run; the note has the plan, the comment text, the estimates and the
+commands.
 
 ## 10. Limits of what this shows
 
