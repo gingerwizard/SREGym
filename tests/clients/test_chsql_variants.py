@@ -199,8 +199,8 @@ def test_schema_comments_are_minimal_and_follow_the_tier(tier):
 def test_schema_comment_statements_apply_and_clear():
     apply = schema_comments.statements(3, "c3")
     clear = schema_comments.statements(None, "c3")
-    assert apply[0].startswith("ALTER TABLE IF EXISTS c3.otel_logs MODIFY COMMENT '")
-    assert all(s.startswith("ALTER TABLE IF EXISTS c3.") for s in apply + clear)
+    assert apply[0].startswith("ALTER TABLE c3.otel_logs MODIFY COMMENT '")
+    assert all(s.startswith("ALTER TABLE c3.") for s in apply + clear)
     assert len(apply) == len(clear) and all(s.endswith(" ''") for s in clear)
     assert any("COMMENT COLUMN IF EXISTS Body '" in s for s in apply)
     with pytest.raises(ValueError):
