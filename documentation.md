@@ -1300,9 +1300,10 @@ applied per pair by `campaign.py`). The study's SQL arms are labelled "SQL with
 skill" from here on. The arms are registered; the queue files for the Lite stage
 (campaign `phase1-ablation`) and the 54-problem stage (`phase2-ablation`) are
 under `clickstack/fleet/phase3*/`, named so that the app's Phase 1 and Phase 2
-views pick the runs up. The run started on the eight-cluster fleet on
-2 December 2026; the note has the plan, the comment text, the estimates and the
-commands.
+views pick the runs up. Stage 1 started on the primary cluster on 3 December 2026
+at 01:43 UTC; `clickstack/fleet/launch_ablation.sh all` starts the remaining
+clusters and chains stage 2. The note has the plan, the comment text, the
+estimates and the commands.
 
 ## 10. Limits of what this shows
 
