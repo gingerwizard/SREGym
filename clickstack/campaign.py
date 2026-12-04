@@ -58,6 +58,8 @@ def arm_profile(reg: dict[str, dict], arm: str) -> dict:
         "stages": ["diagnosis"] if not cluster else ["diagnosis", "mitigation"],
         # the no-skill SQL arm: one-line comments on the tables are its only description of the data
         "schema_comments": str(env.get("CHSQL_SCHEMA_COMMENTS", "")).lower() == "true",
+        # the stock-telemetry arms (claudecode_obs, codex_obs and their no-skills variants) reach SREGym's MCP mounts
+        "obs_mounts": "OBS_MCP_BASE" in env,
     }
 
 
@@ -178,7 +180,7 @@ def main() -> int:
             cmd += ["--suite", args.suite]
         if profile["stages"] == ["diagnosis"]:
             cmd += ["--stages", "diagnosis"]
-        if arm.endswith("_obs"):  # SREGym's own Prometheus/Loki/Jaeger MCP mounts, port-forwarded on the runner; /kubectl stays unreachable
+        if profile["obs_mounts"]:  # SREGym's own Prometheus/Loki/Jaeger MCP mounts, port-forwarded on the runner; /kubectl stays unreachable
             for mount in ("prometheus", "loki", "jaeger"):
                 cmd += ["--allow-agent-endpoint", f"{OBS_ENDPOINT}/{mount}"]
         if args.reasoning_effort:

@@ -15,6 +15,13 @@ skills from, so the agent can read how this environment's telemetry and Kubernet
 CLICKSTACK_TIER selects the skill (0-3; higher tiers describe more of the cluster state that the
 collectors ship), CLICKSTACK_MCP_URL the endpoint, CLICKSTACK_EXPECT_KUBECTL whether the registration
 is meant to provide kubectl (a mismatch fails loudly instead of silently changing the experiment).
+
+CLICKSTACK_SKILL_VARIANT selects how much the agent is told (the no-skills arms):
+  full  (default) the tier's skill and the routing note that points at it
+  none  no skill, and a note that says only that there is no kubectl and that the ClickStack MCP tools are the
+        view of the cluster: nothing about what is stored, which tool to call first or which time window to use.
+        Defined for the telemetry-only arms (no kubectl). The stock-telemetry counterpart is
+        clients.claudecode_obs with OBS_NOTE_VARIANT=minimal; the two notes differ only in the server names.
 """
 
 import json
@@ -33,6 +40,8 @@ SKILLS_DIR = HERE / "skills"
 SKILL_NAME = "clickstack-telemetry"
 ROUTING_KUBECTL = HERE / "routing_kubectl.md"
 ROUTING_NO_KUBECTL = HERE / "routing_no_kubectl.md"
+ROUTING_NO_KUBECTL_NOSKILL = HERE / "routing_no_kubectl_noskill.md"
+SKILL_VARIANTS = ("full", "none")
 AGENT_KUBECONFIG = Path("/root/.kube/config")
 
 # Read-only subset of the ClickStack MCP tool list (36 tools as of 18 November 2026). Everything that
@@ -111,6 +120,21 @@ def clickstack_tier() -> int:
     return tier
 
 
+def clickstack_skill_variant() -> str:
+    variant = os.environ.get("CLICKSTACK_SKILL_VARIANT", "full")
+    if variant not in SKILL_VARIANTS:
+        raise RuntimeError(f"CLICKSTACK_SKILL_VARIANT must be one of {SKILL_VARIANTS}, got {variant!r}")
+    return variant
+
+
+def routing_path(kubectl: bool, variant: str = "full") -> Path:
+    if variant == "full":
+        return ROUTING_KUBECTL if kubectl else ROUTING_NO_KUBECTL
+    if kubectl:
+        raise RuntimeError(f"skill variant {variant!r} is defined for the telemetry-only arms (no kubectl)")
+    return ROUTING_NO_KUBECTL_NOSKILL
+
+
 def has_cluster_access() -> bool:
     return bool(os.environ.get("KUBECONFIG")) or AGENT_KUBECONFIG.exists()
 
@@ -145,12 +169,19 @@ class ClickStackClaudeCodeAgent(ClaudeCodeAgent):
         path.write_text(json.dumps({"mcpServers": {"clickstack": {"type": "http", "url": clickstack_mcp_url()}}}, indent=2))
         return path
 
-    def _install_skill(self, tier: int) -> list[Path]:
-        """Copy the tier's skill where Claude Code discovers skills: the config dir and the project dir."""
+    def _install_skill(self, tier: int, variant: str = "full") -> list[Path]:
+        """Copy the tier's skill where Claude Code discovers skills: the config dir and the project dir.
+
+        The no-skill variant installs nothing, removes a copy left there by an earlier run and returns an empty list.
+        """
         source = SKILLS_DIR / f"tier{tier}" / SKILL_NAME
         installed = []
         for root in (self.sessions_dir / "skills", Path.cwd() / ".claude" / "skills"):
             dest = root / SKILL_NAME
+            if variant == "none":
+                if dest.exists():
+                    shutil.rmtree(dest)
+                continue
             try:
                 if dest.exists():
                     shutil.rmtree(dest)
@@ -158,6 +189,9 @@ class ClickStackClaudeCodeAgent(ClaudeCodeAgent):
                 installed.append(dest)
             except OSError as exc:
                 logger.warning(f"could not install skill at {dest}: {exc}")
+        if variant == "none":
+            logger.info("skill variant 'none': no skill installed")
+            return []
         if not installed:
             raise RuntimeError(f"could not install the {SKILL_NAME} skill anywhere")
         logger.info(f"installed {SKILL_NAME} tier {tier} at {[str(p) for p in installed]}")
@@ -199,16 +233,18 @@ class ClickStackClaudeCodeAgent(ClaudeCodeAgent):
         if "MAX_THINKING_TOKENS" in os.environ:
             env["MAX_THINKING_TOKENS"] = os.environ["MAX_THINKING_TOKENS"]
 
-        # CLICKSTACK: MCP config, the tier skill, and the routing note for this variant.
+        # CLICKSTACK: MCP config, the tier skill (or none), and the routing note for this variant.
         mcp_config = self._write_mcp_config()
         tier = clickstack_tier()
-        self._install_skill(tier)
+        variant = clickstack_skill_variant()
         kubectl = check_cluster_access_expectation()
+        routing = routing_path(kubectl, variant).read_text()
+        self._install_skill(tier, variant)
         if not kubectl:
             remove_kubectl_from_container()
-        routing = (ROUTING_KUBECTL if kubectl else ROUTING_NO_KUBECTL).read_text()
         (self.logs_dir / "clickstack-run.json").write_text(
-            json.dumps({"tier": tier, "kubectl": kubectl, "mcp_url": clickstack_mcp_url(), "skill": SKILL_NAME}, indent=2)
+            json.dumps({"tier": tier, "kubectl": kubectl, "mcp_url": clickstack_mcp_url(),
+                        "skill": SKILL_NAME if variant != "none" else None, "skill_variant": variant}, indent=2)
         )
 
         command = [
