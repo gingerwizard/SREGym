@@ -13,6 +13,7 @@ from clients.claudecode_clickstack.claudecode_agent import (
     READ_ONLY_TOOLS,
     WRITE_TOOL_MARKERS,
     clickstack_mcp_url,
+    clickstack_skill_variant,
     clickstack_tier,
     has_cluster_access,
 )
@@ -53,7 +54,8 @@ def build_instruction(app_info: dict) -> str:
     instruction = instruction.replace(KUBECTL_TOOL_LINE, tool_line)
     lines = instruction.split("\n")
     index = next(i for i, line in enumerate(lines) if line.startswith(tool_line))
-    lines.insert(index + 1, CLICKSTACK_LINE)
+    if clickstack_skill_variant() != "none":  # the no-skills arm gets no line about what the tools hold or what to read
+        lines.insert(index + 1, CLICKSTACK_LINE)
     if app_info.get("stages") == ["diagnosis"]:
         lines.append(DIAGNOSIS_ONLY_NOTE)
     return "\n".join(lines)
@@ -82,7 +84,7 @@ def _check_clickstack_mcp() -> None:
         print(f"ClickStack MCP preflight: server exposes tools this client does not know (not allowed to the agent): {unknown}")
     info = result["server"]
     print(f"ClickStack MCP preflight OK: {info.get('name')} {info.get('version')} at {url}, "
-          f"{len(result['tools'])} tools, skill tier {tier}, kubectl={'yes' if has_cluster_access() else 'no'}")
+          f"{len(result['tools'])} tools, skill tier {tier} ({clickstack_skill_variant()}), kubectl={'yes' if has_cluster_access() else 'no'}")
 
 
 def run_preflight() -> None:

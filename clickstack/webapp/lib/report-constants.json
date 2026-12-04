@@ -21,7 +21,9 @@
   "chsql_desc_t0",
   "chsql_desc_t3",
   "chsql_bare_t0",
-  "chsql_bare_t3"
+  "chsql_bare_t3",
+  "obs_only_noskill",
+  "only_t0_noskill"
  ],
  "famLabel": {
   "stock": "stock tools (kubectl; Prometheus, Loki, Jaeger in the cluster)",
@@ -45,7 +47,9 @@
   "chsql_desc_t0": "SQL, description only, tier 0",
   "chsql_desc_t3": "SQL, description only, tier 3",
   "chsql_bare_t0": "SQL, schema comments only, tier 0",
-  "chsql_bare_t3": "SQL, schema comments only, tier 3"
+  "chsql_bare_t3": "SQL, schema comments only, tier 3",
+  "obs_only_noskill": "stock tools, MCP only, no skills (Prometheus, Loki, Jaeger tools; no kubectl)",
+  "only_t0_noskill": "ClickStack only, tier 0, no skills"
  },
  "series": [
   "#2a78d6",

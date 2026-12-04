@@ -5,7 +5,14 @@ import logging
 import sys
 from pathlib import Path
 
-from clients.claudecode_obs.claudecode_agent import ROUTING, check_cluster_access_expectation, mount_urls, remove_kubectl_from_container, wait_for_mounts
+from clients.claudecode_obs.claudecode_agent import (
+    check_cluster_access_expectation,
+    mount_urls,
+    obs_note_variant,
+    remove_kubectl_from_container,
+    routing_path,
+    wait_for_mounts,
+)
 from clients.codex.codex_agent import CodexAgent
 
 logger = logging.getLogger("all.codex_obs.agent")
@@ -30,7 +37,8 @@ class ObservabilityCodexAgent(CodexAgent):
         if check_cluster_access_expectation():
             raise RuntimeError("the observability-only arm must run without cluster access")
         remove_kubectl_from_container()
-        text = ROUTING.read_text()
+        variant = obs_note_variant()
+        text = routing_path(variant).read_text()
         written = []
         for root in (self.codex_home, Path.cwd()):
             try:
@@ -40,5 +48,5 @@ class ObservabilityCodexAgent(CodexAgent):
                 logger.warning(f"could not write AGENTS.md under {root}: {exc}")
         if not written:
             raise RuntimeError("could not write AGENTS.md anywhere")
-        (self.logs_dir / "obs-run.json").write_text(json.dumps({"kubectl": False, "mounts": mount_urls(), "backend": "sregym-observability-mcp", "harness": "codex", "transport": "stdio bridge to SSE"}, indent=2))
+        (self.logs_dir / "obs-run.json").write_text(json.dumps({"kubectl": False, "mounts": mount_urls(), "backend": "sregym-observability-mcp", "harness": "codex", "transport": "stdio bridge to SSE", "note_variant": variant}, indent=2))
         return super().run(instruction)

@@ -8,6 +8,12 @@ stock-tools counterpart of the ClickStack-only and SQL-only arms.
 
 OBS_MCP_BASE is the base URL of SREGym's MCP server as seen from the container
 (default http://host.docker.internal:9954); CLICKSTACK_EXPECT_KUBECTL must be "false".
+
+OBS_NOTE_VARIANT selects the note appended to the system prompt (the no-skills arms):
+  full     (default) routing.md: the tools, six metric names, a sample log query and an order to work in
+  minimal  routing_noskill.md: only that there is no kubectl and that the three MCP servers are the view of the
+           cluster. It differs from the ClickStack no-skills note (clients.claudecode_clickstack with
+           CLICKSTACK_SKILL_VARIANT=none) in the server names alone.
 """
 
 import json
@@ -29,6 +35,8 @@ logger = logging.getLogger("all.claudecode_obs.agent")
 
 HERE = Path(__file__).parent
 ROUTING = HERE / "routing.md"
+ROUTING_MINIMAL = HERE / "routing_noskill.md"
+NOTE_VARIANTS = ("full", "minimal")
 MOUNTS = ("prometheus", "loki", "jaeger")
 # SREGym's MCP tools on those mounts (mcp_server/{prometheus,loki,jaeger}_server.py).
 OBS_TOOLS = {
@@ -36,6 +44,17 @@ OBS_TOOLS = {
     "loki": ("get_logs", "get_labels", "get_label_values"),
     "jaeger": ("get_services", "get_operations", "get_traces", "get_dependency_graph"),
 }
+
+
+def obs_note_variant() -> str:
+    variant = os.environ.get("OBS_NOTE_VARIANT", "full")
+    if variant not in NOTE_VARIANTS:
+        raise RuntimeError(f"OBS_NOTE_VARIANT must be one of {NOTE_VARIANTS}, got {variant!r}")
+    return variant
+
+
+def routing_path(variant: str = "full") -> Path:
+    return ROUTING_MINIMAL if variant == "minimal" else ROUTING
 
 
 def obs_mcp_base() -> str:
@@ -115,8 +134,9 @@ class ObservabilityClaudeCodeAgent(ClaudeCodeAgent):
         if kubectl:
             raise RuntimeError("the observability-only arm must run without cluster access")
         remove_kubectl_from_container()
-        routing = ROUTING.read_text()
-        (self.logs_dir / "obs-run.json").write_text(json.dumps({"kubectl": False, "mounts": mount_urls(), "backend": "sregym-observability-mcp"}, indent=2))
+        variant = obs_note_variant()
+        routing = routing_path(variant).read_text()
+        (self.logs_dir / "obs-run.json").write_text(json.dumps({"kubectl": False, "mounts": mount_urls(), "backend": "sregym-observability-mcp", "note_variant": variant}, indent=2))
 
         command = ["claude", "--verbose", "--output-format", "stream-json", "--thinking-display", "summarized", "-p", instruction]
         if reasoning_effort:

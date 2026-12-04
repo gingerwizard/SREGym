@@ -30,7 +30,8 @@ SERIES_DARK = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300",
 FAMILY_ORDER = ["stock", "obs_only",
                 "kubectl_clickstack", "kubectl_clickstack_t3", "kubectl_clickstack_t4", "only_t0", "only_t1", "only_t2", "only_t3", "only_t4",
                 "kubectl_chsql", "kubectl_chsql_t3", "kubectl_chsql_t4", "chsql_only_t0", "chsql_only_t1", "chsql_only_t2", "chsql_only_t3", "chsql_only_t4",
-                "chsql_desc_t0", "chsql_desc_t3", "chsql_bare_t0", "chsql_bare_t3"]
+                "chsql_desc_t0", "chsql_desc_t3", "chsql_bare_t0", "chsql_bare_t3",
+                "obs_only_noskill", "only_t0_noskill"]
 # The SQL arms read a skill (data description plus example queries), hence "SQL with skill"; the two ablation
 # families drop the examples ("description only") or the whole skill ("schema comments only").
 FAMILY_LABEL = {
@@ -56,6 +57,9 @@ FAMILY_LABEL = {
     "chsql_desc_t3": "SQL, description only, tier 3",
     "chsql_bare_t0": "SQL, schema comments only, tier 0",
     "chsql_bare_t3": "SQL, schema comments only, tier 3",
+    # the no-skills arms: no skill and a note that only names the tools (clickstack/notes/noskill-arms.md)
+    "obs_only_noskill": "stock tools, MCP only, no skills (Prometheus, Loki, Jaeger tools; no kubectl)",
+    "only_t0_noskill": "ClickStack only, tier 0, no skills",
 }
 MCP_PREFIXES = ("mcp__clickstack__", "mcp__clickhouse__", "mcp__prometheus__", "mcp__loki__", "mcp__jaeger__")
 
@@ -449,6 +453,11 @@ def harness_of(agent: str) -> str:
 
 
 def family_of(agent: str, tier) -> str:
+    m = re.search(r"_clickstack_only_t(\d)_noskill$", agent)
+    if m:  # the no-skills arms: their own families, never folded into only_t* or obs_only
+        return f"only_t{m.group(1)}_noskill"
+    if agent.endswith("_obs_noskill"):
+        return "obs_only_noskill"
     if "_clickstack_only_t" in agent:
         return f"only_t{agent.rsplit('_t', 1)[1]}"
     m = re.search(r"_chsql_only_t(\d)_(desc|bare)$", agent)
@@ -524,9 +533,9 @@ def in_progress_runs(root: Path, records: list[dict], campaign: list[str] | str 
             if not cands:
                 continue
             d = cands[0]
-            m = re.search(r"_t(\d)$", arm)
+            m = re.search(r"_t(\d)(?:_(?:desc|bare|noskill))?$", arm)
             tier = int(m.group(1)) if m else (2 if arm.endswith("_clickstack") else None)
-            out.append({"campaign": camp_dir.name, "agent": arm, "model": model, "tier": tier, "kubectl": "_only_" not in arm,
+            out.append({"campaign": camp_dir.name, "agent": arm, "model": model, "tier": tier, "kubectl": "_only_" not in arm and "_obs" not in arm,
                         "exit_code": None, "results_dir": str(d.relative_to(root.parent)), "log": rel, "started_at": started.isoformat(),
                         "judge_model": judge.get(camp_dir.name), "in_progress": True})
     return out
