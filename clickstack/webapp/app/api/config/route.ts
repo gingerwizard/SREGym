@@ -4,6 +4,26 @@ import { config, rows } from "@/lib/clickhouse";
 
 export const dynamic = "force-dynamic";
 
+/** Arms that are decided and queued but not yet in report-constants.json (clickstack/report.py writes that file, and
+ *  a test keeps the two equal). Each is listed after its anchor arm with a red dot until its first attempt loads.
+ *  An entry is ignored once the constants carry the family, so this list empties itself as report.py catches up. */
+const QUEUED_FAMILIES: { family: string; label: string; after: string }[] = [
+  { family: "obs_only_noskill", label: "stock tools, MCP only, no skills (Prometheus, Loki, Jaeger tools; no kubectl)", after: "obs_only" },
+  { family: "only_t0_noskill", label: "ClickStack only, tier 0, no skills", after: "only_t0" },
+];
+
+function withQueuedFamilies(base: { famOrder: string[]; famLabel: Record<string, string> }) {
+  const famOrder = [...base.famOrder];
+  const famLabel = { ...base.famLabel };
+  for (const q of QUEUED_FAMILIES) {
+    if (famOrder.includes(q.family)) continue;
+    const at = famOrder.indexOf(q.after);
+    famOrder.splice(at < 0 ? famOrder.length : at + 1, 0, q.family);
+    famLabel[q.family] = q.label;
+  }
+  return { famOrder, famLabel };
+}
+
 /** Vocabulary and configuration the report core needs: arm order and labels, problem sets, where the SQL tab should
  *  send queries, and the schema of the results tables (names only, nothing secret). */
 export async function GET() {
@@ -26,6 +46,7 @@ export async function GET() {
     for (const r of colRows) (schema[r.table] ??= []).push([r.name, r.type]);
     return NextResponse.json({
       ...constants,
+      ...withQueuedFamilies(constants),
       sets,
       faults,
       ch: { proxy: "/api/sql", database: c.database, tables: { scored: c.scored, calls: c.toolCalls }, schema },

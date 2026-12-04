@@ -90,6 +90,10 @@ KUBECTL_PROBE_VERBS = {"exec", "port-forward", "run", "debug", "cp", "attach", "
 KUBECTL_RESOURCE_VERBS = {"get", "describe", "delete", "edit", "patch", "scale", "label", "annotate", "explain", "wait", "create", "expose", "autoscale", "replace"}
 SHELL_PROBE_RE = re.compile(r"\b(curl|wget|nc|ncat|netcat|dig|nslookup|host|getent|ping|traceroute|grpcurl|redis-cli|valkey-cli|mongosh|mongo|psql|mysql|openssl s_client|telnet)\b")
 SUBMIT_RE = re.compile(r"host\.docker\.internal:8000/submit")
+# How a shell command is recognised as the submission of the diagnosis when counting the calls before it. The stored
+# command text is cut at 300 characters, so a long answer can hide the URL; the `solution` forms catch those.
+# clickstack/webapp/app/api/attempts/route.ts applies the same pattern to the tool_calls table.
+SUBMISSION_RE = re.compile(r"""host\.docker\.internal:8000/submit|["']solution["']\s*:|\bsolution\s*=""", re.I)
 # SREGym's Prometheus/Loki/Jaeger MCP tools driven from a shell command (an agent that wrote its own MCP client,
 # e.g. `python /tmp/obs.py prometheus get_metrics '{...}'` or a raw tools/call) count as MCP calls of that tool.
 SCRIPTED_TOOL_RE = re.compile(r"\b(get_metrics|get_alerts|get_logs|get_labels|get_label_values|get_services|get_operations|get_traces|get_dependency_graph)\b")
@@ -100,6 +104,20 @@ SHELL_READ_RE = re.compile(r"SKILL\.md|AGENTS\.md|/logs\b|/opt/sregym|clickstack
 SHELL_TEXT_RE = re.compile(r"^\s*(?:/bin/bash -lc\s+['\"]?)?(?:cd [^;&|]+[;&|]+\s*)?(cat|ls|find|rg|grep|head|tail|sed|awk|jq|echo|printf|wc|sort|uniq|cut|tr|date|env|python3? -c|python3? -I -c)\b")
 SHELL_SCRIPT_RE = re.compile(r"cat > /tmp/|python3? /tmp/|\.py\b|node -e|<<\s*['\"]?(PY|EOF)")
 SHELL_CLASSES = ("submit", "read skill or files", "live probe", "script", "text processing", "other")
+
+
+def calls_before_submission(steps: list[dict], kubectl: bool) -> int | None:
+    """Tool calls an attempt made before it submitted its diagnosis: MCP tool calls, kubectl commands and other shell
+    commands issued before the first shell command recognised as the submission. Where none is recognised, an arm
+    without kubectl ends with its submission, so its last shell command is taken; with kubectl the answer is None, as
+    it is for an attempt with no recorded tool trace."""
+    commands = [k for k, s in enumerate(steps) if s["kind"] in ("shell", "kubectl")]
+    at = next((k for k in commands if SUBMISSION_RE.search(steps[k].get("args") or "")), None)
+    if at is None and not kubectl and commands:
+        at = commands[-1]
+    if at is None:
+        return None
+    return sum(1 for s in steps[:at] if s["kind"] in ("mcp", "kubectl", "shell"))
 
 
 def shell_class(command: str) -> str:
@@ -794,6 +812,7 @@ def load_attempts(root: Path, runs: list[dict]) -> list[dict]:
                 "n_probe": n_probe, "n_fix": n_fix, "checks": checks, "dims": dims, "mode": mode, "steps": steps,
                 "n_scripted": sum(1 for s in mcp if s.get("scripted")),
                 "n_cs": servers.get("clickstack", 0), "n_sqlmcp": servers.get("sql", 0), "n_obsmcp": servers.get("obs", 0), "shell_kinds": dict(shell_kinds),
+                "n_presub": calls_before_submission(steps, bool(run.get("kubectl"))),
                 "fault": fault_text(run_dir), "run_dir": str(run_dir.relative_to(root.parent)) if run_dir.is_dir() else "",
             })
     return attempts
