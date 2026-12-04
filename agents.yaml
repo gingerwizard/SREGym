@@ -557,3 +557,47 @@ agents:
     cluster_access: false
     install_script: install-codex.sh
     agent_version: "0.166.0"
+  # The no-skills arms: no skill and a note that says only that there is no kubectl and which MCP tools are the
+  # view of the cluster. The two notes differ in the server names alone (clickstack/notes/noskill-arms.md).
+  - name: claudecode_clickstack_only_t0_noskill
+    kickoff_command: python -m clients.claudecode_clickstack.driver
+    kickoff_workdir: .
+    kickoff_env:
+      CLICKSTACK_MCP_URL: "http://host.docker.internal:9300/mcp"
+      CLICKSTACK_TIER: "0"
+      CLICKSTACK_EXPECT_KUBECTL: "false"
+      CLICKSTACK_SKILL_VARIANT: "none"
+    cluster_access: false
+    install_script: install-claudecode.sh
+    agent_version: "2.1.318"
+  - name: codex_clickstack_only_t0_noskill
+    kickoff_command: python -m clients.codex_clickstack.driver
+    kickoff_workdir: .
+    kickoff_env:
+      CLICKSTACK_MCP_URL: "http://host.docker.internal:9300/mcp"
+      CLICKSTACK_TIER: "0"
+      CLICKSTACK_EXPECT_KUBECTL: "false"
+      CLICKSTACK_SKILL_VARIANT: "none"
+    cluster_access: false
+    install_script: install-codex.sh
+    agent_version: "0.166.0"
+  - name: claudecode_obs_noskill
+    kickoff_command: python -m clients.claudecode_obs.driver
+    kickoff_workdir: .
+    kickoff_env:
+      OBS_MCP_BASE: "http://host.docker.internal:9954"
+      CLICKSTACK_EXPECT_KUBECTL: "false"
+      OBS_NOTE_VARIANT: "minimal"
+    cluster_access: false
+    install_script: install-claudecode.sh
+    agent_version: "2.1.318"
+  - name: codex_obs_noskill
+    kickoff_command: python -m clients.codex_obs.driver
+    kickoff_workdir: .
+    kickoff_env:
+      OBS_MCP_BASE: "http://host.docker.internal:9954"
+      CLICKSTACK_EXPECT_KUBECTL: "false"
+      OBS_NOTE_VARIANT: "minimal"
+    cluster_access: false
+    install_script: install-codex.sh
+    agent_version: "0.166.0"
