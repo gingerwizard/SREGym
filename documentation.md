@@ -624,10 +624,16 @@ reference is chosen beside the switch: the kubectl arms by default (stock and
 every kubectl-plus-telemetry arm, the agents with cluster access), the stock
 arm alone, the selected arms, or the telemetry-only arms. The definition has
 two adjustable thresholds: the problem's overall pass rate over the selected
-campaigns and models and the reference arms must be at least the first
-(default 95 percent), and no single model × arm cell in the reference may be
-below the second (default 67 percent, at most one failed attempt out of
-three). A list under the filters names the problems that qualify, with their
+campaigns, the study's three models and the reference arms must be at least
+the first (default 95 percent), and no single model × arm cell in the
+reference may be below the second (default 67 percent, at most one failed
+attempt out of three). The models that decide are chosen beside the switch
+("over"): the three study models by default, whatever the model filter says,
+so the hidden set does not move when one model is looked at alone and a
+one-model figure sits on the same problems as the three-model figure; or the
+models in view, which re-judges saturation on every change of the model
+filter (Opus alone on the Lite problems then hides 12 problems instead of
+11). The line under the filters says which basis is in use. A list under the filters names the problems that qualify, with their
 rates, whether or not the switch is on, so nothing is hidden silently; the
 "problems in view" tile says how many were hidden. Judging saturation on a
 reference set rather than on whatever arms are ticked matters: with a
@@ -642,7 +648,32 @@ untick the saturated list), a text search over problem, model and the
 submitted diagnosis, and a "balanced problems only" switch that keeps only
 the problems with a scored attempt in every selected model × arm cell, so
 that arms are compared on the same problems when some attempts are missing.
-A button exports the filtered attempts as CSV. A line under the filters
+A button exports the filtered attempts as CSV.
+
+Three phase buttons set the campaigns: Phase 1 (the 17 Lite problems: the
+Lite sweep and `phase1`), Phase 2 (the 54 further problems) and Phases 1 + 2
+(all 71). A campaign belongs to a phase by name prefix, so fills
+(`phase1-fill2`) and the ablation and no-skill stages (`phase1-ablation`,
+`phase2-noskill`) are included; a campaign with `shakedown` in its name never
+counts in a phase, whatever its prefix (`phase1-shakedown` holds three
+attempts made to check the arms before phase 1 started). A fourth button,
+Everything, adds the pilots and shakedowns.
+
+**Links.** Every filter is kept in the address bar, so the address is a link
+to exactly the view on screen, and "Copy link to this view" copies it. The
+parameters: `phase` (`p1`, `p2`, `study`, `all`) or `camps` (a campaign
+list); `models` (names, or `study`, or `all`); `arms` (family keys such as
+`stock,obs_only,only_t0`; left out means every arm); `harness`; `set` (a
+problem set such as `sregym-lite`); `prob` or `xprob` (the problems ticked or
+unticked); `q` (the search text); `sat` (`1` hides saturated problems, `0`
+shows them); `satbasis` (`study` or `view`); `satref`, `satthr`, `satcell`
+(the saturation definition, written only when not the default); `mit=1`
+(show mitigation columns); `balanced=1`. Lists are comma-separated; the tab
+is the URL hash. For example
+`?phase=study&models=study&arms=obs_only,only_t0&sat=0` is stock telemetry
+against ClickStack tier 0 on all 71 problems for the three study models.
+
+A line under the filters
 reports how many attempts are in view and how long the recomputation took
 (tens of milliseconds); only the visible tab is rendered, and an attempt's
 detail is built when its row is opened, so the page stays responsive with
@@ -653,7 +684,9 @@ in view (and how many the saturation switch hid), mean TTD for correct
 diagnoses, mean tokens, MCP calls per attempt.
 
 **Headline tables**, one by arm and one by model. Columns: attempts, pass@1,
-pass@k, mitigation rate, mean TTD, TTD when correct, mean TTM, mean tokens,
+pass@k, calls before submission (the median number of tool calls an attempt
+made before it submitted its diagnosis, with the medians for accepted and
+rejected attempts in brackets), mitigation rate, mean TTD, TTD when correct, mean TTM, mean tokens,
 calls per attempt, and that figure split by kind with each kind's share of all
 calls in brackets: ClickStack MCP calls, ClickHouse SQL MCP calls, SREGym's
 Prometheus/Loki/Jaeger MCP calls, kubectl calls and other shell commands (a
@@ -670,11 +703,31 @@ MCP calls and TTD.
 **Defaults.** The page opens with the study's three models ticked
 (claude-fable-5-2, claude-opus-5-5, gpt-6.1-sol; claude-fable-5-1 and
 gpt-6.1-terra from the Lite sweep start unticked), every arm and campaign
-ticked, and "hide saturated problems" on with the kubectl arms as reference.
-`?sat=0` opens with the switch off.
+ticked, and "hide saturated problems" on with the kubectl arms as reference
+and the three study models as the basis. `?sat=0` opens with the switch off.
+
+**Calls before submission** counts, for one attempt, the MCP tool calls,
+kubectl commands and other shell commands issued before the first shell
+command recognised as the submission of the diagnosis: one that names the
+conductor's submit endpoint or assigns the answer's `solution` field (the
+stored command text is cut at 300 characters, so a long answer can hide the
+URL). Where none is recognised, an arm without kubectl ends with its
+submission, so its last shell command is taken; an arm with kubectl gets no
+value, as does an attempt with no recorded tool trace (77 scored attempts
+have none, 7 more have no recognisable submission). Reading the skill through
+the harness's Skill tool and the harness's own housekeeping calls are not
+tool calls here or in any other calls figure. A cell shows the median over
+its scored attempts. For the kubectl arms the figure leaves out the
+mitigation work that follows the diagnosis, which "calls per attempt"
+includes. It is there to show how much investigation stands behind a pass
+rate: rejected attempts that submitted after few calls answered early, and
+rejected attempts with many calls searched and still missed. The web app
+computes it in the query from the tool_calls table and `report.py` from the
+parsed steps, with the same pattern.
 
 **Matrix**: model against arm. Each cell is diagnosis pass@1 with the counts
-underneath and, for kubectl arms, the mitigation count. Darker is better. A
+underneath, the median calls before submission and, for kubectl arms, the
+mitigation count. Darker is better. A
 small dot in the corner of each cell, and before each row of the headline and
 tool-use tables, shows completeness: green when every planned attempt is
 scored (the problems of the selected set or phase, minus hidden ones, times

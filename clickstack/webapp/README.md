@@ -12,6 +12,19 @@ fills. The analysis and rendering logic is `lib/report-core.js`, shared with the
   that sets a signed cookie (rotating the password signs everyone out); tools may send the password as HTTP Basic
   auth with any username. No Vercel account is needed to open the report.
 
+- **Links reproduce views.** Every filter is read from and written to the query string, so the address bar is a link to
+  the view on screen (and "Copy link to this view" copies it): `phase` (`p1`, `p2`, `study` for all 71 problems, `all`)
+  or `camps`; `models` (names, `study` or `all`); `arms` (family keys, left out for all); `harness`; `set`; `prob` or
+  `xprob`; `q`; `sat` (`1` hides saturated problems); `satbasis` (`study`, the default, judges saturation on the three
+  study models whatever the model filter says; `view` on the models in view); `satref`, `satthr`, `satcell`; `mit=1`;
+  `balanced=1`; the tab is the hash. Example: `/?phase=p1&models=claude-opus-5-5&arms=stock,obs_only,only_t0&sat=1`.
+- **Phases leave out shakedowns.** A campaign joins a phase by name prefix (fills, ablation and no-skill stages
+  included); one with `shakedown` in its name counts only under Everything.
+- **Calls before submission** (`n_presub`) is computed in `/api/attempts` from the tool_calls table; `documentation.md`
+  section 8 gives the definition.
+- **Queued arms** that `report-constants.json` does not carry yet are listed in `app/api/config/route.ts`
+  (`QUEUED_FAMILIES`) and show a red dot until their first attempt loads.
+
 Local: `cp .env.example .env.local`, fill it in, `npm install`, `npm run dev`.
 Deploy: `vercel --scope daleclickhousecs-projects` from this directory (the project's environment variables hold
 the credentials); set `APP_PASSWORD` there; the data includes agent transcripts.
