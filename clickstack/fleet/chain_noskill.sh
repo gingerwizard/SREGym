@@ -17,7 +17,13 @@ log() { echo "[$(date -u +%FT%TZ)] $*"; }
 
 log "chain on $(hostname): waiting for pid $PID"
 while kill -0 "$PID" 2>/dev/null; do sleep 60; done
-while pgrep -f "clickstack/campaign[.]py --name" > /dev/null || pgrep -f "clickstack/fleet/run_queue[.]sh" > /dev/null || pgrep -f "clickstack/fill_gaps[.]py" > /dev/null; do
+# a queue runner, a waiter for one, a campaign or a gap fill; anchored so that a shell which merely launched a queue
+# (its command line spells run_queue.sh too) cannot hold the chain
+busy() {
+    pgrep -f "clickstack/campaign[.]py --name" > /dev/null || pgrep -f "^bash clickstack/fleet/run_queue[.]sh " > /dev/null ||
+        pgrep -f "^bash -c while kill -0 .*run_queue[.]sh" > /dev/null || pgrep -f "clickstack/fill_gaps[.]py" > /dev/null
+}
+while busy; do
     log "another campaign process is still running; waiting"; sleep 120
 done
 
