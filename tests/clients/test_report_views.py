@@ -1,5 +1,5 @@
 """Tests for the report's shareable views: the calls-before-submission figure, the phase and saturation rules of the
-shared report core, and the queued arms the web app lists before report.py knows them."""
+shared report core, and the planned arms the web app lists from the generated constants."""
 
 import importlib.util
 import json
@@ -88,12 +88,10 @@ def test_the_no_skill_arms_keep_their_tier_and_stock_telemetry_reading():
     assert "f==='obs_only'?" not in CORE
 
 
-# ----------------------------------------------------------------------------- queued arms
-def test_queued_arms_are_listed_after_their_anchor_until_the_constants_carry_them():
+# ----------------------------------------------------------------------------- planned arms
+def test_the_no_skill_arms_come_from_the_generated_constants_and_nowhere_else():
     constants = json.loads((WEBAPP / "lib" / "report-constants.json").read_text())
-    queued = re.findall(r'\{ family: "([^"]+)", label: "([^"]+)", after: "([^"]+)" \}', CONFIG_ROUTE)
-    assert {q[0] for q in queued} == {"obs_only_noskill", "only_t0_noskill"}
-    for family, label, after in queued:
-        assert after in constants["famOrder"], f"{after} is not an arm"
-        assert label
-    assert "if (famOrder.includes(q.family)) continue;" in CONFIG_ROUTE
+    for family in ("obs_only_noskill", "only_t0_noskill"):
+        assert family in constants["famOrder"]
+        assert constants["famLabel"][family]
+    assert "QUEUED_FAMILIES" not in CONFIG_ROUTE

@@ -22,8 +22,8 @@ fills. The analysis and rendering logic is `lib/report-core.js`, shared with the
   included); one with `shakedown` in its name counts only under Everything.
 - **Calls before submission** (`n_presub`) is computed in `/api/attempts` from the tool_calls table; `documentation.md`
   section 8 gives the definition.
-- **Queued arms** that `report-constants.json` does not carry yet are listed in `app/api/config/route.ts`
-  (`QUEUED_FAMILIES`) and show a red dot until their first attempt loads.
+- **Planned arms** come from `report-constants.json` (written by `clickstack/report.py --write-constants`); an arm
+  with no attempts yet is listed with a red dot until its first attempt loads.
 
 Local: `cp .env.example .env.local`, fill it in, `npm install`, `npm run dev`.
 Deploy: `vercel --scope daleclickhousecs-projects` from this directory (the project's environment variables hold
