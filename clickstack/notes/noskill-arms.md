@@ -19,10 +19,11 @@ query for warning events grouped by reason, and a catalogue of 43 metric names; 
 rates first, then the logs of the failing component, then the state metrics that explain them", six metric names and a
 sample LogQL query.
 
-The agents followed that guidance (three study models, all 71 problems, shakedown campaigns excluded):
+The agents followed that guidance (three study models, all 71 problems, shakedown campaigns excluded; the first
+query is the first MCP call that is not a listing of tools, sources or labels):
 
-- stock telemetry: `get_alerts` was the first query in 590 of 633 runs (93%)
-- tier 0: `clickstack_service_health` was the first query in 509 of 635 runs (80%), and 634 of 635 runs called it
+- stock telemetry: `get_alerts` was the first query in 589 of 633 runs (93%)
+- tier 0: `clickstack_service_health` was the first query in 508 of 634 runs (80%), and 633 of 634 runs called it
 
 So the published gap between the two arms (tier 0 81% against 68%, three models, all 71 problems, pass@1) mixes the
 product with the guidance. These arms remove the guidance from both.
@@ -99,11 +100,16 @@ Four cells: guided and no-skills, for each of the two tools.
 The stock telemetry arm and ClickStack tier 0 see the same load generator telemetry, and both hide its Kubernetes
 objects, so there is no asymmetry to remove:
 
-- stock: 236 of 633 runs (37%) issued a call that names the load generator (`locust_*` metrics, the `wrk2` job's logs,
-  `load-generator` spans); SREGym's MCP tools filter only the `chaos-mesh` and `khaos` namespaces
-- tier 0: 114 of 635 runs (18%) did; the gateway drops the load generator's objects and the events about them, not its
-  logs, metrics or traces, and the deployment collector scrapes the locust exporters on purpose
-  (`clickstack/helm/deployment-values.yaml`, jobs `locust-astronomy-shop` and `locust-train-ticket`)
+- stock: 216 of 633 runs (34%) issued one or more telemetry queries whose text names the load generator (105 named
+  `locust`, 75 the `wrk2` job, 72 `load-generator`); SREGym's MCP tools filter only the `chaos-mesh` and `khaos`
+  namespaces
+- tier 0: 176 of 634 runs (28%) did (66, 77 and 49), including queries written to exclude it; the gateway drops the
+  load generator's objects and the events about them, not its logs, metrics or traces, and the deployment collector
+  scrapes the locust exporters on purpose (`clickstack/helm/deployment-values.yaml`, jobs `locust-astronomy-shop` and
+  `locust-train-ticket`)
+- how it is counted: three study models, all 71 problems, shakedown campaigns excluded; MCP calls in `tool_calls` whose
+  `args` or `sql` text matches `(?i)load-?generator|loadgen|locust|wrk2|wlgen`. The `sql` column holds the full query
+  text (PromQL, LogQL and SQL); `args` is shortened, so counting on `args` alone gives 214 and 108
 - one difference is a property of the stock stack: two `HighRequestErrorRate` alert rules are computed from locust
   metrics (train-ticket, astronomy-shop), and ClickStack has no alerts
 
