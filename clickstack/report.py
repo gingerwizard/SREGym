@@ -830,7 +830,7 @@ def clickhouse_config() -> dict:
     return {"endpoint": endpoint, "database": database, "schema": schema, "tables": {"scored": f"{database}.attempts_scored", "calls": f"{database}.tool_calls"}}
 
 
-def build_html(runs: list[dict], attempts: list[dict], title: str, failed: list[dict], notes_html: str = "") -> str:
+def build_html(runs: list[dict], attempts: list[dict], title: str, failed: list[dict], notes_html: str = "", planned_families: list[str] | None = None) -> str:
     judge = sorted({r.get("judge_model") for r in runs if r.get("judge_model")})
     sets = problem_sets()
     campaigns = sorted({r.get("campaign") for r in runs if r.get("campaign")})
@@ -847,7 +847,8 @@ def build_html(runs: list[dict], attempts: list[dict], title: str, failed: list[
         bits = [f"{len(failed)} launch failure(s)" if failed else "", f"{len(partial)} pair(s) with an undeployed attempt" if partial else "", f"{len(live)} pair(s) running" if live else ""]
         failed_note = "<details class='muted'><summary>" + ", ".join(b for b in bits if b) + " (details)</summary>" + failed_note + "</details>"
     cfg = {"data": attempts, "famOrder": FAMILY_ORDER, "famLabel": FAMILY_LABEL, "series": SERIES_LIGHT, "sets": sets, "areaLabel": AREA_LABEL,
-           "areaMinTier": AREA_MIN_TIER, "failureModes": FAILURE_MODES, "notesHtml": notes_html, "ch": clickhouse_config()}
+           "areaMinTier": AREA_MIN_TIER, "failureModes": FAILURE_MODES, "notesHtml": notes_html, "ch": clickhouse_config(),
+           "plannedFamilies": planned_families if planned_families is not None else FAMILY_ORDER}
     core_js = (CORE_DIR / "report-core.js").read_text()
     css = (CORE_DIR / "report.css").read_text()
     boot = "initReport(document.getElementById('report'), " + json.dumps(cfg).replace("</", "<\\/") + ");"
@@ -904,7 +905,9 @@ def main() -> int:
         if auto.is_file() and auto not in note_files:
             note_files.append(auto)
     notes_html = "\n".join(render_notes(p) for p in note_files if p.is_file())
-    Path(args.out).write_text(build_html(runs, attempts, args.title, failed, notes_html))
+    # a report restricted to named campaigns lists only the arms those campaigns ran; the full report lists every planned arm, not started ones with a red dot
+    planned = FAMILY_ORDER if not args.campaign else [f for f in FAMILY_ORDER if any(a["family"] == f for a in attempts)]
+    Path(args.out).write_text(build_html(runs, attempts, args.title, failed, notes_html, planned))
     print(f"{len(runs)} runs, {len(attempts)} attempts, {len(failed)} failed launches -> {args.out}")
     return 0
 

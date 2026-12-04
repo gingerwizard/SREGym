@@ -1,4 +1,4 @@
-# The SQL skill ablation (campaign `phase3`)
+# The SQL skill ablation (campaigns `phase1-ablation` and `phase2-ablation`)
 
 Proposed 2 December 2026, after the study found the SQL arms and the ClickStack arms interchangeable in
 accuracy at every tier. Not yet run; the fleet is stopped.
@@ -85,7 +85,10 @@ The traces and metrics comments are the same as at tier 0. The logs table change
 Twelve pairs: two variants, two tiers, three models (claude-opus-5-5 and claude-fable-5-2 under Claude
 Code, gpt-6.1-sol under Codex). `clickstack/fleet/plan_phase3.py` writes the queue files; the generated
 ones are committed under `clickstack/fleet/phase3/` (stage 1) and `clickstack/fleet/phase3-stage2/`
-(stage 2), campaign name `phase3`, three attempts per problem, tier 3 pairs first.
+(stage 2), three attempts per problem, tier 3 pairs first. The campaign names are `phase1-ablation` for
+stage 1 and `phase2-ablation` for stage 2: the app's Phase 1 and Phase 2 selectors match campaigns by the
+`phase1-` and `phase2-` prefixes, so the Lite runs appear beside the other Lite runs and the 54-problem runs
+beside phase 2, and the arms are listed with a red completeness dot before any attempt exists.
 
 | stage | problems | attempts | fleet time | Claude cost | GPT |
 |---|---|---|---|---|---|

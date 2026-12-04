@@ -130,9 +130,11 @@ def statements(tier: int | None, database: str) -> list[str]:
     out = []
     plan = comments(tier) if tier is not None else {t: ("", {c: "" for c in cols}) for t, (_, cols) in comments(3).items()}
     for table, (table_comment, cols) in plan.items():
-        out.append(f"ALTER TABLE IF EXISTS {database}.{table} MODIFY COMMENT {_quote(table_comment)}")
+        # ALTER TABLE takes no IF EXISTS on the table (ClickHouse rejects it with a syntax error); a missing table
+        # is reported by run() and skipped instead
+        out.append(f"ALTER TABLE {database}.{table} MODIFY COMMENT {_quote(table_comment)}")
         for col, text in cols.items():
-            out.append(f"ALTER TABLE IF EXISTS {database}.{table} COMMENT COLUMN IF EXISTS {col} {_quote(text)}")
+            out.append(f"ALTER TABLE {database}.{table} COMMENT COLUMN IF EXISTS {col} {_quote(text)}")
     return out
 
 
@@ -149,11 +151,20 @@ def _load_env_file(path: Path) -> dict[str, str]:
 
 
 def run(sql: str, endpoint: str, user: str, password: str, timeout: int = 90) -> str:
+    """Run one statement over ClickHouse HTTP. A missing table (code 60) is skipped with a note; any other
+    error is raised with ClickHouse's message, which urllib's HTTPError alone does not show."""
     url = endpoint.rstrip("/") + "/?" + urllib.parse.urlencode({"alter_sync": "2"})
     req = urllib.request.Request(url, data=sql.encode(), method="POST")
     req.add_header("Authorization", "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode())
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read().decode()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read().decode()
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode(errors="replace")
+        if "Code: 60." in body:   # UNKNOWN_TABLE: this database has no such table, nothing to comment
+            print(f"schema_comments: skipped, no such table: {sql.split(' ')[2]}", file=sys.stderr)
+            return ""
+        raise RuntimeError(f"ClickHouse rejected: {sql[:120]}... -> HTTP {exc.code}: {body[:400]}") from None
 
 
 def main() -> int:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the queue files for the SQL skill ablation (campaign `phase3`; see clickstack/notes/sql-ablation.md).
+"""Write the queue files for the SQL skill ablation (campaigns `phase1-ablation` and `phase2-ablation`; see clickstack/notes/sql-ablation.md).
 
 Twelve pairs: the two ablation variants ("description only", "schema comments only") at tiers 0 and 3, for
 claude-opus-5-5 and claude-fable-5-2 under Claude Code and gpt-6.1-sol under Codex. Stage 1 runs them on
@@ -42,14 +42,15 @@ def plan(stage2: bool, campaign: str, n_attempts: int, clusters: list[str]) -> d
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--campaign", default="phase3")
+    ap.add_argument("--campaign", default=None, help="default phase1-ablation for stage 1 and phase2-ablation for stage 2, so the app's phase views pick the runs up")
     ap.add_argument("--n-attempts", type=int, default=3)
     ap.add_argument("--stage2", action="store_true", help="the 54 further problems in three chunks instead of Lite")
     ap.add_argument("--clusters", default=str(REPO / "clickstack" / "fleet" / "clusters.json"))
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     clusters = list(json.loads(Path(args.clusters).read_text()))
-    queues = plan(args.stage2, args.campaign, args.n_attempts, clusters)
+    campaign = args.campaign or ("phase2-ablation" if args.stage2 else "phase1-ablation")
+    queues = plan(args.stage2, campaign, args.n_attempts, clusters)
     out = Path(args.out).expanduser()
     out.mkdir(parents=True, exist_ok=True)
     for c in clusters:
