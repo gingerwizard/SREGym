@@ -87,14 +87,16 @@ def check_attempt(campaign_name: str, agent: str) -> int:
     if a["skill_read"]:
         problems.append("a skill was read")
     run_dir = REPO / run["results_dir"] / agent / a["problem"] / f"run_{a['attempt']}"
+    record_path = run_dir / ("obs-run.json" if "_obs_" in agent else "clickstack-run.json")
+    try:
+        record = json.loads(record_path.read_text())
+    except (OSError, ValueError) as exc:
+        return fail(f"{agent}: cannot read the run's own record {record_path}: {exc}")
     if "_obs_" in agent:
-        record = json.loads((run_dir / "obs-run.json").read_text())
         if record.get("note_variant") != "minimal":
             problems.append(f"obs-run.json note_variant is {record.get('note_variant')!r}")
-    else:
-        record = json.loads((run_dir / "clickstack-run.json").read_text())
-        if record.get("skill_variant") != "none" or record.get("skill") is not None:
-            problems.append(f"clickstack-run.json records skill={record.get('skill')!r}, variant={record.get('skill_variant')!r}")
+    elif record.get("skill_variant") != "none" or record.get("skill") is not None:
+        problems.append(f"clickstack-run.json records skill={record.get('skill')!r}, variant={record.get('skill_variant')!r}")
     if problems:
         return fail(f"{agent}: " + "; ".join(problems))
     print(f"gate ok: {agent} on {a['problem']}: {a['n_mcp']} MCP calls, diagnosis {'passed' if a['diagnosis'] else 'failed'}, no skill, variant recorded")
